@@ -7,7 +7,7 @@
    (Game_BrokenWindows). */
 #include "internal.h"
 #include "../glass_fracture.h"
-#include "../../../map_world.h"
+#include "../../../solid-volume/map_world.h"
 extern const lab::MapWorld *SV_MapWorld();
 extern "C" {
 #include "../audio/impact_synth.h"

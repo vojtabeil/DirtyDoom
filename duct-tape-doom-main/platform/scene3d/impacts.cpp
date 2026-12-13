@@ -6,7 +6,7 @@ extern "C" {
 #include "p_solid.h"
 #include "p_arena.h"
 }
-#include "../../../map_world.h"
+#include "../../../solid-volume/map_world.h"
 extern const lab::MapWorld *SV_MapWorld();
 
 namespace doom3d {

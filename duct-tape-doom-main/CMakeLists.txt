@@ -113,7 +113,7 @@ add_library(doom_engine STATIC linuxdoom-1.10/m_fixed.c linuxdoom-1.10/m_swap.c
     linuxdoom-1.10/w_wad.c linuxdoom-1.10/z_zone.c)
 target_include_directories(doom_engine PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/linuxdoom-1.10")
 target_link_libraries(doom_engine PUBLIC doom_options)
-add_library(doom_core STATIC ${DOOM_SOURCES} platform/solid_runtime.cpp ../volume.cpp ../scene.cpp ../map_source.cpp ../map_world.cpp)
+add_library(doom_core STATIC ${DOOM_SOURCES} platform/solid_runtime.cpp ../solid-volume/volume.cpp ../solid-volume/scene.cpp ../solid-volume/map_source.cpp ../solid-volume/map_world.cpp)
 set_target_properties(doom_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 add_library(doom_zip STATIC third_party/miniz/miniz.c third_party/miniz/miniz_zip.c
     third_party/miniz/miniz_tinfl.c third_party/miniz/miniz_tdef.c)

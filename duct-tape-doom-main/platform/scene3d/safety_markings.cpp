@@ -27,8 +27,8 @@
    autoDetailDebug paints tape cyan, heavy bands magenta, risers green,
    signs orange. -safetymarkingslog lists views for -renderview. */
 #include "internal.h"
-#include "../../../scene.h"
-#include "../../../map_world.h"
+#include "../../../solid-volume/scene.h"
+#include "../../../solid-volume/map_world.h"
 extern const lab::Scene *SV_Scene();
 extern const lab::MapWorld *SV_MapWorld();
 extern "C" int SV_Edited(float x,float y,float z);

@@ -1,6 +1,6 @@
-#include "../../scene.h"
-#include "../../map_source.h"
-#include "../../map_world.h"
+#include "../../solid-volume/scene.h"
+#include "../../solid-volume/map_source.h"
+#include "../../solid-volume/map_world.h"
 #include <sstream>
 #include <chrono>
 #include <cstring>

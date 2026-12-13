@@ -1,0 +1,165 @@
+# Tuin-Doom-Enhanced
+
+A customized Windows build based on **Duct-Tape DOOM**, retaining its renderer and adding native Fluid Weapons/FluidMonsters support, performance improvements, a modern HUD, and gameplay presentation features.
+
+**[Download the latest Windows release](https://github.com/tuin-boop/Tuin-Doom-Enhanced/releases/latest)** · [Build instructions](../BUILDING.md) · [Detailed change notes](changes)
+
+![Launcher artwork](../launcher/hero.png)
+
+## Getting started
+
+1. Download `Tuin-Doom-Enhanced.exe` from Releases.
+2. Run `Tuin-Doom-Enhanced.exe` and select your own compatible Doom, Doom II, Final Doom, or Freedoom IWAD.
+3. Add any compatible map WADs, then click **PLAY DOOM**.
+4. Press **F4** for settings and bundled-mod toggles; **F5** opens the cheat/test menu.
+
+The Windows launcher includes the engine and the supplied FluidWeapons, FluidWeapons SFX add-on, and FluidMonsters packages. You do not need to add those three manually. **Commercial game IWADs are not included.** A Vulkan-capable graphics driver and Windows x64 with .NET Framework 4.5+ are required.
+
+## Latest update
+
+The December 11 update adds **wall-mounted MP4/WebM videos with live colored lighting**, **transparent PNG wall pictures**, a **voxel graffiti sprayer with a color wheel**, **ant-size Tiny mode with walking and jetpack flight**, and **calendar birthday messages**. Start in **F4 > Video**, **F4 > Graffiti**, or **F4 > Game > Tiny explorer**. [Latest release notes](changes/RELEASE-2026-12-11-WALL-VIDEO.md).
+
+The December 8 update adds **detailed Doom 1/2 skies**, steadier cloud motion and smoother sky gradients; **doorway lighting, room-wide flashes and monster light blocking**; **map-traced room reverberation and optional headphone spatial audio**; and **Xbox controller support** with configurable buttons, sensitivity, controller-only aim assistance and stick-based weapon selection. CPU light baking remains the default; optional GPU baking covers sunlight, sky light and ambient occlusion.
+
+**Finish outdoor walls** is a **highly experimental visual option**, **off by default**, under **F4 > Atmosphere > Air**. Enabling it requires confirmation, with **No** selected initially. It can extend nearby wall textures around exposed building corners without changing collision or shooting, but may produce incorrect walls or clipping on some maps. [Full December release notes](changes/RELEASE-2026-12-08-SKIES-AUDIO.md).
+
+The November 10 update adds the **Field PDA** for discovered monsters, weapons and items, plus optional compact green discovery cards. Open the PDA with **P** or the separate button to the right of the weapon wheel. Discovery cards remain off by default. [PDA and discovery update notes](changes/RELEASE-2026-11-10-PDA.md).
+
+The previous update keeps **voxel meshes resident on the GPU**, reducing repeated CPU work and geometry uploads while retaining full model detail, lighting and glowing eyes. It also fixes the chainsaw starter animation showing an extra hand. [GPU voxel update notes](changes/RELEASE-2026-11-01-GPU-VOXELS.md).
+
+The November 1 release adds **in-game LAN hosting and browsing**, **mid-match joining**, host-controlled co-op friendly fire, player colours, synchronized vertical aiming, a normal-speed multiplayer weapon wheel and live multiplayer photo mode. Both PCs need the same build and game files. See [LAN setup and limitations](../launcher/LAN-MULTIPLAYER.md).
+
+Previous updates include **Camera Director (F9)** with saved wall-camera layouts, per-level takes, replay and take deletion; an **Arcade / Hall of Fame** mode with per-level scores; a smoothly interpolated slow-motion weapon wheel; and Toasty once per level on a randomly chosen early gib. It also includes key pickup hands, helmet mugshots, HUD refinements and hold-to-peek controls.
+
+Surface-coloured destruction, refined weapon impacts, liquid splashes and native VoxelDoom support remain included. Load VoxelDoom v2.4 separately through the launcher; it is not bundled.
+
+Type `johnromerogod` for the optional sticky/drunken rocket cheat. Right-click launches 25 rockets along your aim before they begin wandering; child rockets never multiply. A shaking Doomguy popup and Toasty sound mark the toggle.
+
+[Full release notes](changes/RELEASE-2026-11-01.md). Older releases remain in [release history](https://github.com/tuin-boop/Tuin-Doom-Enhanced/releases). Existing save/settings folder names are retained.
+
+Compatible classic/Boom map WADs are supported; arbitrary GZDoom/UDMF maps and general ZScript are not supported. Native voxel models do not implement the pack's scripts or sprite-specific deformation. Destruction can bypass map progression; performance depends on map complexity and accumulated damage.
+
+## Features added in this version
+
+### Tiny explorer
+
+- **F4 > Game > Shrink to ant size** makes your body, collision radius, eye height, walking speed and gravity 1/128 of normal size. New levels start at normal size; saves retain the actual body size. Single player only.
+- **Tiny jetpack** starts enabled: WASD flies toward your view, Space rises, C descends, and Shift boosts. Release movement to hover. Controller: A rises, B descends, and left stick click boosts. Switch the jetpack off in F4 to walk; Space gives a tiny jump.
+- **Return to normal size** restores you where you are. Growth is blocked under low ceilings or inside narrow gaps; move to an open area and try again. Walls and solid things still block movement.
+
+### Graffiti sprayer
+
+- **F4 > Graffiti** is the only way to equip the spray can. Open **Color wheel...** and click or drag to choose any paint color; the center is white and the rim is saturated. The adjacent brightness slider reaches black. **Choose color** applies it; **Cancel** or Escape keeps your previous color. Arrows adjust the color, Tab switches to brightness, and Enter applies. Twelve presets remain available. Adjust spray size and pressure, then choose **Equip sprayer**.
+- Hold **left mouse**, the configured keyboard fire key, or **controller fire** while aiming at a nearby solid wall; move your aim to draw. Right mouse or **Put sprayer away** returns to the normal weapon. Number keys also put the can away. Your weapon does not shoot while the sprayer is equipped.
+- Aerosol paint has scattered droplets, soft overspray, distance-dependent spread and gradual color/opacity buildup. A genuine voxel spray can (without arms or hands), drifting mist and a quiet spray hiss accompany it. The selected paint colors the can's label, and mist comes from the modeled nozzle. No ammo is consumed.
+- **Clear graffiti** removes the paint. This is local cosmetic wall paint, cleared on level changes or loading a save; it is not saved or sent to other multiplayer players. Paint memory is bounded to 64 wall faces and 64 MB, with only changed texture regions uploaded during spraying.
+
+### In-game video player
+
+- **F4 > Video > Choose video...** opens a local **MP4 or WebM** video in the top-left corner while you play. Playback uses the installed Windows media codecs; no extra player or executable is required. H.264/AAC MP4 and VP8/Vorbis or VP9/Opus WebM are tested; other codec combinations depend on Windows codec availability.
+- Pause/resume, restart, skip back/forward thirty seconds, four sizes, independent audio volume, looping, and stop controls are in the same tab. Turning **Show video** off pauses both picture and audio.
+- During playback, **Numpad +** or **]** skips forward thirty seconds; **Numpad -** or **[** goes back thirty seconds. Hold the key to repeat after the keyboard's initial repeat delay, at most five skips per second; release it to stop. These work for corner, fullscreen, and wall videos, and only handle the keys when a video is visible.
+- While a video is playing in the corner, tap **Use** (normally **E**, or the controller Use button) **three times quickly while facing a nearby wall** to mount it there in a framed screen. It waits 400 ms after the third tap to distinguish it from a fourth. **Four taps from the corner** select fullscreen instead; **four while fullscreen or wall-mounted** stop and hide the video and silence its audio. Holding the key does not count; taps must be within 400 ms of one another. Screens preserve the video's proportions, stay on the selected wall, and are hidden by intervening map geometry and monsters. Changing levels returns a wall video to the corner.
+- Aim at a wall-mounted video and **scroll up/down** to enlarge/shrink it. The picture keeps its proportions and bezel, and its maximum size fits the selected wall surface. Scrolling elsewhere does not resize it.
+- Ordinary Use presses still open doors and activate switches while a wall video plays, on keyboard and controller. The fourth rapid tap is handled by the video shortcut.
+- To change a mounted video's file, use **F4 > Video > Choose video...** as usual. The new MP4/WebM replaces it on the same wall, keeping the frame's position and size. Different video proportions fit inside that frame; cancelling the picker or selecting an unsupported file keeps the previous movie.
+- **F4 > Video > Load PNG pictures...** is a separate picture option. Choose one or several PNGs; each appears in the top-left corner, then **three quick Use/E taps at a wall** place it. Earlier pictures remain when you load and place more. A multi-file selection advances to the next preview after each placement.
+- PNG transparency, including translucent edges, is preserved on the preview and wall, with crisp pixel-art scaling. Aim at a picture and scroll to resize it. Four quick Use taps remove the aimed picture; the menu also offers removal, clearing placed pictures, and cancelling a preview. Placements last for the current level. Up to 64 pictures and 256 MB of loaded image textures are supported, with source PNGs up to 4096 pixels per side.
+- Wall screens cast live colored light from six areas (three across, two down). Each area's predominant visible hue controls the light color; picture brightness controls intensity, so small bright alerts cannot overpower a larger darker picture. The lower image illuminates the floor independently of the upper image. Colors blend smoothly, the glow scales with the screen, and existing wall/doorway occlusion keeps it from shining through solid walls. Pausing holds the picture's light; stopping or hiding the video removes it.
+- Off at startup; the movie is not automatically reopened next session. Decoding starts only when a file is selected, runs on a separate worker, and keeps a bounded frame/audio buffer. Video resolution adapts to its physical display size: the corner overlay uses smaller frames, while fullscreen preserves source detail up to 4K, independent of the game's render-resolution setting. Source dimensions up to 4096 pixels per side are accepted; video proportions are preserved and smaller sources are not enlarged during decoding.
+
+### Weapons and bundled mods
+
+- All three bundled mods can be enabled or disabled independently in-game through **F4 > Bundled mods**. Settings persist; no level restart is required.
+- Native Fluid Weapons presentation for all nine classic weapon slots: fists, pistol, shotgun, super shotgun, chaingun, rocket launcher, plasma rifle, BFG and chainsaw.
+- Recoil, animated weapon parts, pumping, reload hands, shell/bullet catches, muzzle flashes, plasma overlays, BFG charge effects, melee motion and chainsaw animations.
+- Original draw/holster poses with separate support hands, frame changes, alternate poses, rotation, scaling and pivots. Gloved fists have their own sequences.
+- Smooth display-frame interpolation between the original 35-Hz switch poses, without slowing their animation timing. Firing and auxiliary actions can interrupt settling.
+- Right mouse / **R** weapon fidgets and inspections, including pistol slide/catch and grip, shotgun pump, SSG reload, chaingun spin, rocket cap, plasma nudge, BFG idle, fist bump and chainsaw starter.
+- Corrected SSG manual-fidget timing and hand frames; normal reload remains separate.
+- Widescreen weapon framing prevents reload hands being cut off by the old 4:3 boundary.
+- Alternating fist attacks with direction-sensitive hand selection; turning/walking sway, breathing, idle gestures and jump bounce.
+- Corrected chaingun barrel-tip pivots and layering. Holding right mouse preserves spin between primary-fire bursts; firing resumes while it remains held. Spin sound tracks barrel speed.
+- Corrected firing/recovery presentation, including continuous plasma fire; fast-pistol option.
+- Selectable glove colors, custom highlight/shadow colors and bare/gloved fists.
+- Native playback of the supplied weapon SFX, including named sounds, aliases and random choices.
+- Invisibility now applies the weapon fuzz effect to the weapon's layers.
+- Hold **Q** for the weapon wheel; release to select. Slot 1 toggles fists/chainsaw without requiring Berserk.
+
+### Monsters and movement
+
+- Native FluidMonsters walking for 15 ground-monster types, retaining the original AI action cadence.
+- Recovery from slightly overlapping spawn positions that could trap monsters when taking small movement steps.
+- Additional fixes for separating overlapping monsters and escaping existing wall overlap, plus a door/corner chase correction.
+- Living monster sprites fit within floor/ceiling space where possible, reducing apparent sinking and ceiling clipping without changing collision height.
+- Local single-player movement preset with autorun, jumping, mouse look and limited air steering. Demo/network modes retain their documented compatibility restrictions.
+- Typed **notarget** cheat and F5 No target toggle.
+
+### Lighting and water
+
+- Automatic emission control based on actual emissive surface coverage, reducing excessive color flooding on maps such as SIGIL while leaving sparse fixtures at their normal strength.
+- A local light accumulation limit moderates overlapping lights. Lava/slime retain visible self-glow and a minimum emitted-light contribution.
+- Colored light from all six key cards/skulls, green/blue armor and major powerups. Pickup lights disappear with their items.
+- Red/green lighting from stock paired SW1/SW2 switches, following the active state without retaining the old color.
+- Broken computer/light presentation remains broken across sector flicker changes.
+- Calmer distant liquid animation and highlights; nearby liquid artwork and animation remain intact.
+- Reduced liquid light spilling onto vertical walls, bounded reflection distortion and fading reflection edges.
+- Sky lighting excludes nearby local glow through the corrected fog path, preventing that source of sky pulsing.
+- Shorter settled-corpse shadow footprints.
+- Removed unwanted bloom from ordinary pickups while retaining intended special-item glow.
+
+### HUD and event messages
+
+- Classic, modern compact and modern tactical HUD choices, configurable scale/layout and animated-face placement.
+- Widescreen edge anchoring for health/armor and ammo/keys; proportions are preserved.
+- Top-right **Kills / Secrets / Items** counters, with completed nonempty categories highlighted.
+- Corrected duplicate HUD statistics appearing through a rendering pass.
+- Doom-style animated notices with category colors, three text variants per event category, simultaneous-message stacking and an overflow queue.
+- Messages for killing a Cyberdemon or Spider Mastermind, discovering a secret, finding a secret exit and discovering each weapon for the first time.
+- Pickup messages for soulspheres, megaspheres, invulnerability, Berserk, invisibility, radiation suits, computer maps and light-amplification visors.
+- Completion messages for all kills, all secrets, all counted items and overall 100% completion. Empty categories do not independently award messages.
+- Combat notices for surviving a close call, multi-kills, barrel-chain kills, fist kills against tough monsters and a damage-free full completion. Repeatable combat events have cooldowns.
+- First-weapon discovery and completion tracking survive save/load appropriately. Combat notices can be disabled.
+- High-resolution **Toasty** portrait and sound with a 2% cosmetic chance on monster gib deaths; **F5 > TEST TOASTY** previews it. Cosmetic randomness does not consume Doom's gameplay RNG.
+
+### Performance and diagnostics
+
+- CPU lighting work spread across worker threads, with persistent workers for background baking.
+- Faster bake-ray traversal through a spatial bounding tree, retaining exact intersection checks.
+- Exact light/shadow caching, selective invalidation for moving sectors and LRU eviction instead of flushing stationary-light caches.
+- Faster surface-light merging and reusable geometry, shadow and lighting buffers to reduce allocation spikes.
+- Door-opening/closing optimizations aimed at the reproduced Tech Gone Bad save-game slowdown.
+- In-game **FPS and frame-time display**, plus developer profiling and cache/ray/thread verification modes.
+- These performance changes retain the renderer and graphics settings; there is no blanket reduction of resolution, shadows or reflection quality.
+
+### Launcher, maps and compatibility
+
+- Single-executable Windows launcher with the supplied image header, dark green styling and highlighted Play button.
+- IWAD browsing/scanning, ordered add-on loading, drag-and-drop and saved choices.
+- The redundant bundled-mod text has been removed from the launcher.
+- Startup/title artwork clipping corrected for rerelease assets.
+- In-game map selection and fullscreen toggle (**F11**).
+- SIGIL episode/map routing, sky, secret route, ending and MP3 soundtrack support with a compatible Ultimate Doom IWAD.
+- Corrected positional sound attenuation on map 8; intentionally global sounds retain their behavior.
+- Material-gallery test maps covering stock wall/door/floor/ceiling materials and liquids, plus switch-gallery maps showing both switch states. See [test-maps](../test-maps).
+
+## Validation and limits
+
+For this release, all three shared geometry contract suites pass and the published engine source builds successfully on Windows. Saved-game replays cover plasma impacts, excavated stairs and damaged moving doors. Remaining door-opening stalls are still being investigated; this release does not claim to eliminate every slowdown.
+
+Historical validation: the full suite passed **24/24 tests** before the earlier interpolation correction; the three relevant weapon/texture suites passed again afterward. Fullscreen switching captures covered all nine weapons at 2560×1440. Historical measurements and their conditions are in [docs/changes](changes).
+
+Performance depends on the map, hardware, settings and active effects. This is **not a guaranteed 60-FPS minimum**. The earlier Tech Gone Bad door comparison improved from about 51 FPS average during movement to 93–96 FPS in repeated fullscreen tests on the test PC; those figures are workload-specific, not a universal benchmark.
+
+This is targeted native support for the supplied mod versions, **not a general ZScript/DECORATE runtime**. Full Fluid Weapons option/animation parity is still incomplete, including special mid-fire switch/reload branches, optional draw starter-cord mode, dual wield and ID24 weapon variants. General world casing physics, arbitrary custom shaders and voxel mods are not implemented. Some reported visual situations were not reproduced exactly; historical notes identify those limits. A shutdown crash reported against an older build was not reproduced or diagnosed.
+
+## Source and credits
+
+- **Duct-Tape DOOM — https://github.com/robongrui/duct-tape-doom** — original engine and renderer by Robert Heidenreich. Its lighting, reflections and environmental systems are the foundation of this build, not newly invented features of this fork.
+- DOOM source by **id Software**; original notices are retained.
+- **MR's Fluid Weapons** by mickromash and contributors, its SFX add-on, and **FluidMonsters**: original bundled archives and their credits/notices are retained in [launcher/mods](../launcher/mods).
+- Two focused liquid-light/distant-water ideas were adapted from the supplied DERP 0.5.0; this is not a wholesale merge of that version.
+- SDL3, Nuked OPL3, TinySoundFont and other dependencies retain their licenses in [licenses](../licenses) and their source trees.
+- The supplied Toasty portrait/audio are separate media assets; the engine's GPL does not relicense those assets.
+
+See [LICENSE](../LICENSE), [licenses/NOTICE.txt](../licenses/NOTICE.txt), and [licenses/THIRD_PARTY.md](../licenses/THIRD_PARTY.md). Original per-component licensing and attribution requirements remain applicable.

@@ -3,9 +3,9 @@
 #include "internal.h"
 #include "frame_workers.h"
 #include "p_digwall.h"
-#include "../../../scene.h"
-#include "../../../map_world.h"
-#include "../../../skin_partition.h"
+#include "../../../solid-volume/scene.h"
+#include "../../../solid-volume/map_world.h"
+#include "../../../solid-volume/skin_partition.h"
 extern "C" int director_view_active;
 extern const lab::Scene *SV_Scene();
 extern const lab::MapWorld *SV_MapWorld();
