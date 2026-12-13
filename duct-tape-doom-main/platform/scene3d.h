@@ -167,6 +167,8 @@ struct Settings {
     int acidDrips=1; // [personal] Acid dripping from a low ceiling onto a few barrels.
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
+    int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
+    float researchClutterAmount=1.0f; // [personal] How much research clutter (0-2; 1 clearly visible).
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.
     int doorLight=1; // Light from a bright room spills through a door as it opens.

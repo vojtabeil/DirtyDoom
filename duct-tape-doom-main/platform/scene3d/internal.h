@@ -709,6 +709,13 @@ void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();
 void buildAcid(const Uniforms &camera); // [personal] acid.cpp
 void acidShutdown();
+// [personal] Research clutter (detail_cards.cpp builds the context, cards and
+// props both use it): per sector, how much a lab or office it is (0-1, the
+// episode's share included; 0 outdoors) and how burnt (hell, E3/E4). Cached per level.
+struct ResearchSector { float score=0,burnt=0; };
+const std::vector<ResearchSector> &researchSectors();
+// research_clutter_amount, 0 when research_clutter is off.
+float researchClutterAmount();
 // [personal] autodetail_marks.cpp: wall marks (kinds 10-19) appended to the records.
 void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::vector<AutoDetailRecord> &out);
 // [personal] The dirt field's context per sector (and kind 20 clean walls); its code for the sector head.
@@ -740,6 +747,9 @@ struct ProfileTimer { double &total; uint64_t start=profileStart(); ~ProfileTime
 inline uint8_t *flatCell(FlatLayer layer,size_t cell) {return &flatLightCells[4*((size_t)layer*mapWidth*mapHeight+cell)];}
 inline float floorZ(const sector_t *sector) {return sectorHeight(sector,false);}
 inline float ceilZ(const sector_t *sector) {return sectorHeight(sector,true);}
+// [personal] The floor height a detail card or prop rests at, at (x, y) in its
+// sector: the one place to sample displaced ground relief once it exists.
+inline float detailFloorZ(const sector_t *sector,float x,float y) {(void)x;(void)y;return floorZ(sector);}
 // Calls texel(cell index, x, y, z) for each texel of a wall strip, at a
 // point just in front of the side, in its own sector.
 template<class Texel> void forStripTexels(const BakeStrip &strip,Texel texel) {

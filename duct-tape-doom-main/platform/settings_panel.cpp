@@ -460,6 +460,13 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "Show generated wear (debug) exaggerates its shading."),
                 slider("ground_relief_amount","Uneven ground depth",&s.groundReliefAmount,0,2,0.1,
                     "How deep the hollows go: 1 is about 2.5 units, 2 about 5.",[](const Settings &d){return d.groundRelief!=0;}),
+                check("research_clutter","Research clutter",&s.researchClutter, // [personal]
+                    "Labs and offices left in a hurry, the same every time: broken glass under windows and smashed screens, papers, "
+                    "torn scraps and document spills by computers and desks, trails of dropped sheets in corridors, lab glassware, "
+                    "binders, keyboards, data cartridges and spent casings. Mostly in the UAC bases of the first episode, rare in hell, "
+                    "never on doors, lifts, liquids or near pickups. The wear debug option paints them in loud colours."),
+                slider("research_clutter_amount","Research clutter amount",&s.researchClutterAmount,0,2,0.1,
+                    "How much research clutter: 1 is clearly visible.",[](const Settings &d){return d.researchClutter!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},
