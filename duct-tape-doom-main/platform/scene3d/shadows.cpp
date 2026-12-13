@@ -64,6 +64,12 @@ void addEnemyShadow(const mobj_t &thing,const Image &image,int lump,bool flip,
             // Twice the blood's lift, so shadows fall on top of blood decals.
             return Vertex{p.x,p.y,floor+2*decalLift(p.x,p.y,camera),u0+(flip?1-u:u)*(u1-u0),v0+v*(v1-v0),opacity,0};
         };
+        // [personal] On uneven ground the shadow follows its hollows.
+        static std::vector<std::array<float,3>> relief;
+        if(groundReliefSplit(int(sector-sectors),polygon,relief)) {
+            for(const auto &t:relief){Vertex v=vertex({t[0],t[1]});v.z+=t[2];out.push_back(v);}
+            continue;
+        }
         for(size_t n=1;n+1<polygon.size();++n)
             for(Point p:{polygon[0],polygon[n],polygon[n+1]}) out.push_back(vertex(p));
     }

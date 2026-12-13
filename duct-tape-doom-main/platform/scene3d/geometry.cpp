@@ -370,7 +370,8 @@ static void flatGeometry(const std::vector<float> &skyTop) {
 
             if(addExcavatedFlat(i,ceiling,-1-lump,z,light,mirror|sectorMode(sector)))continue;
             auto &out=batches[-1-lump];size_t first=out.size();
-            if(!addBrokenFlat(out,i,int(sector-sectors),ceiling,lumpImage(lump,true),z,light,mirror|sectorMode(sector)))
+            if(!addBrokenFlat(out,i,int(sector-sectors),ceiling,lumpImage(lump,true),z,light,mirror|sectorMode(sector))&&
+               (ceiling||support>=0||mirror||!groundReliefFlat(i,int(sector-sectors),z,light,sectorMode(sector),out))) // [personal] ground relief
                 for(size_t n=1;n+1<poly.size();++n) for(Point p:{poly[0],poly[n],poly[n+1]})
                     out.push_back({p.x,p.y,z,p.x,-p.y,light,mirror|sectorMode(sector)});
             lampGlow(out,first,sector,lumpImage(lump,true));
@@ -527,6 +528,8 @@ static void addThing(mobj_t *thing,int i,const Uniforms &camera,float fraction,c
         dollDown=ragdollWhere(*death.ragdoll,fraction,x,y,z);
         i=(int)(R_PointInSubsector((fixed_t)(x*FRACUNIT),(fixed_t)(y*FRACUNIT))->sector-sectors);
     }
+    // [personal] Things resting on uneven ground stand in its hollows (drawing only).
+    else if(thing->z<=thing->floorz&&!(thing->flags&(MF_MISSILE|MF_NOGRAVITY)))z+=groundReliefAt(x,y,i);
     // Hit flinches and death jolts (body_motion.cpp): drawn in strips, a hop lifts the body.
     // A directed death scales the jolt by its phase and adds the landing's settle.
     BodyPose pose;bool posed=!self&&!death.fall.active&&(thing->flags&MF_COUNTKILL)&&bodyPose(*thing,fraction,pose);
@@ -712,6 +715,7 @@ void geometry(const Uniforms &camera,float fraction) {
     skyVertices.clear();
     const auto &skyTop=skyTops(fraction);
     timing(2);
+    groundReliefFrame(camera); // [personal]
     if(!buildSolidScene(fraction)){
         flatGeometry(skyTop);timing(3);
         wallGeometry(camera,skyTop,planGlassCaptures(camera));

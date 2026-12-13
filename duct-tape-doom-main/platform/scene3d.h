@@ -161,6 +161,8 @@ struct Settings {
     float detailPropsAmount=1.0f; // [personal] Their density (0-3, 1 subtle).
     int detailCards=1; // [personal] Detail cards: cobwebs, cables, chains, floor debris, posters and hazard stripes placed from the map.
     float detailCardsAmount=0.5f; // [personal] How many detail cards (0-1.5; 0.5 subtle).
+    int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
+    float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.
     int doorLight=1; // Light from a bright room spills through a door as it opens.

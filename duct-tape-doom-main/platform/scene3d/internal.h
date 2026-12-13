@@ -693,6 +693,17 @@ void detailPropsDraw(const Uniforms &camera);
 bool detailPropKey(int key);
 std::vector<Vertex> detailPropMesh(int key);
 void detailPropsShutdown();
+// [personal] ground_relief.cpp: small visual unevenness of outdoor (and natural
+// indoor) floors. groundReliefFrame once per frame before the flats;
+// groundReliefFlat emits a leaf's displaced floor (false: draw it flat);
+// groundReliefAt is the ground's offset (<= 0) at a point this frame, and
+// groundReliefSplit cuts a convex floor polygon by the relief grid into
+// triangles (x, y, offset) for decals (false: the floor there is flat).
+void groundReliefFrame(const Uniforms &camera);
+bool groundReliefFlat(int leaf,int sector,float z,float light,unsigned mode,std::vector<Vertex> &out);
+float groundReliefAt(float x,float y,int sector);
+bool groundReliefSplit(int sector,const std::vector<Point> &poly,std::vector<std::array<float,3>> &triangles);
+void groundReliefShutdown();
 // [personal] detail_cards.cpp: deterministic visual cards (cobwebs, cables, chains, debris, posters, stripes).
 void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();

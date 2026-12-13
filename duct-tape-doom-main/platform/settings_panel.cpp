@@ -439,6 +439,13 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "stripes by hazards. Never at doors, switches or pickups. The wear debug option paints them in loud colours."),
                 slider("detail_cards_amount","Detail cards amount",&s.detailCardsAmount,0,1.5,0.05,
                     "How many detail cards: 0.5 is subtle.",[](const Settings &d){return d.detailCards!=0;}),
+                check("ground_relief","Uneven ground",&s.groundRelief, // [personal]
+                    "Ground under the open sky is no longer perfectly flat: shallow hollows and a little grain, darker in the "
+                    "hollows and shaded by the sun; natural rock and dirt floors indoors a little too. Never at walls, steps, "
+                    "doors, lifts, liquids or plated floors. Only to look at: things still walk, shoot and stand on the flat floor. "
+                    "Show generated wear (debug) exaggerates its shading."),
+                slider("ground_relief_amount","Uneven ground depth",&s.groundReliefAmount,0,2,0.1,
+                    "How deep the hollows go: 1 is about 2.5 units, 2 about 5.",[](const Settings &d){return d.groundRelief!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},

@@ -250,6 +250,11 @@ void main() {
     vec3 bakeNormal=!sprite&&(vMode&MODE_EXCAVATED_FLAT)!=0u?vec3(0,0,normal.z<0.0?-1.0:1.0):normal;
     SectorLit lit=sectorLighting(bakeNormal,mapped,sector,bakeFlags);
     float light=lit.light;
+    // [personal] MODE_GROUND_RELIEF: uneven ground (scene3d/ground_relief.cpp).
+    // vSun.x: how much more (or less) its slope faces the sun, where the sun
+    // reaches; vSun.y: darker hollows, lighter rims.
+    if(!sprite&&(vMode&MODE_GROUND_RELIEF)!=0u&&c.effects.z==0.0)
+        light*=max(1.0+vSun.y+(c.sun.w>0.0&&lit.baked.a>0.0?vSun.x*lit.baked.a:0.0),0.0);
     // Weather and wear (world/wear.glsl): streaks and wet ground.
     Wear wear=Wear(0.0,0.0,false,0.0,0.0,0.0,0.0,vec4(0.0));
     if(mapped&&!blood&&!glassy&&cycleMean.a==0.0) wear=surfaceWear(vWorld,normal,sector,bakeFlags);

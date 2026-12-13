@@ -857,6 +857,7 @@ void detailPropsDraw(const Uniforms &camera) {
         const sector_t *sector=&sectors[p.sector];
         float z=floorZ(sector);
         if(ceilZ(sector)-z<pm.height+2)continue;
+        z+=groundReliefAt(p.x,p.y,p.sector); // [personal] sits in the ground's hollows
         float dz=z+pm.height*0.5f-camera.eye[2],r=pm.radius+2;
         float ahead=dx*camera.forward[0]+dy*camera.forward[1]+dz*camera.forward[2];
         if(ahead<-r)continue;
