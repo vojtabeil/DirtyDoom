@@ -165,7 +165,9 @@ std::vector<char> blobField(int w,int h,const std::vector<Blob> &blobs,uint32_t 
 // Bile: muted ochre and brown. Acid: dark olive with a black centre. Never
 // the bright green of nukage.
 struct Liquid { std::array<int,3> deep,mid,scum,wet,crust,crustDark,crustLight,etch,etchDark,bubble,glow; };
-const Liquid bileColors={{58,52,14},{92,84,26},{116,108,40},{138,128,58},{100,84,40},{70,58,26},{124,106,56},{36,30,16},{24,20,10},{80,72,36},{150,146,58}};
+// (Picked from what the Doom palette has: olive greys for the liquid,
+// ochre browns for the dried crust.)
+const Liquid bileColors={{63,71,43},{83,87,59},{103,107,79},{123,127,99},{95,67,35},{63,47,23},{107,71,39},{51,43,19},{43,35,15},{91,99,71},{150,146,58}};
 const Liquid acidColors={{14,16,8},{34,40,14},{50,58,22},{70,78,34},{70,68,36},{50,50,26},{86,82,44},{22,24,14},{12,14,8},{56,58,30},{112,136,42}};
 byte col(const std::array<int,3> &c) {return rgb(c[0],c[1],c[2]);}
 
@@ -233,8 +235,8 @@ Canvas makeTrail(int v,uint32_t seed,bool acid) {
         dir+=(hashUnit(x,2,seed)-0.5f)*0.35f;dir*=0.9f;y=std::clamp(y+dir,4.0f,H-5.0f);
         float wide=valueNoise((float)x,0,9,seed^3u);
         mark(x,(int)y);
-        if(wide>0.45f)mark(x,(int)y+1);
-        if(wide>0.78f){mark(x,(int)y-1);mark(x,(int)y+2);}
+        if(wide>0.25f)mark(x,(int)y+1);
+        if(wide>0.65f){mark(x,(int)y-1);mark(x,(int)y+2);}
     }
     // The pool it ends in.
     float px=(float)end+4,py=y;
