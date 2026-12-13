@@ -102,6 +102,10 @@ static void renderViewPlace(player_t &player) {
     player.viewz=mo->z+player.viewheight;
     if(view+4<myargc&&(myargv[view+4][0]!='-'||(myargv[view+4][1]>='0'&&myargv[view+4][1]<='9'))) /* [personal] negative pitch */pitch=std::clamp((float)atof(myargv[view+4])*(float)doomPi/180,-1.2f,1.2f);
 }
+// [personal] Classic (software) renderer: only place the -renderview camera, for vanilla comparison shots.
+static void classicBeforeTic() {
+    if(gamestate==GS_LEVEL&&players[displayplayer].mo&&!paused)renderViewPlace(players[displayplayer]);
+}
 // Advance visual interpolation in simulation time, while rendering every frame.
 // Keep the previous/current snapshots for the entire slowed world tick.
 static double worldInterpolation(uint64_t now){
@@ -193,7 +197,7 @@ void applySettings() {
     r_modernhud=settings.accelerated&&settings.hudStyle!=0;
     st_helmet_style=settings.helmetFace;
     P_PeekOriginHook=I_Render3DPeekOrigin;
-    R_BeforeTic=settings.accelerated?beforeTic:nullptr;
+    R_BeforeTic=settings.accelerated?beforeTic:classicBeforeTic; // [personal] -renderview also in -classic
     R_PdaPickup=pdaPickup;
     R_WheelSlowMotion=+[]()->int{return wheelActive;};
     R_MuzzleFlash=settings.accelerated?fluidWeaponShot:nullptr;

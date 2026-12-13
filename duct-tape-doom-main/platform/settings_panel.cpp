@@ -76,12 +76,12 @@ bool hasFreeAim(const Settings &s) {return s.look&&Game_HasEffect(GAME_EFFECT_FR
 bool hasAuthored(const Settings&) {return Game_HasEffect(GAME_EFFECT_AUTHORED_EPISODES)!=0;}
 // [personal] music_mode labels say what was found in the Steam libraries.
 std::vector<const char*> musicModeItems() {
-    static std::string labels[4];
-    static const char *names[4]={"Original","Dynamic: DOOM (2016)","Dynamic: DOOM Eternal","Dynamic: The Dark Ages"};
+    static std::string labels[5];
+    static const char *names[5]={"Original","Dynamic: DOOM (2016)","Dynamic: DOOM Eternal","Dynamic: The Dark Ages","Dynamic: 2016 (E1-E2) + Eternal (E3-E4)"};
     std::vector<const char*> items;
-    for(int i=0;i<4;++i) {
+    for(int i=0;i<5;++i) {
         labels[i]=names[i];
-        int status=i?DynMusic_GameStatus(i):DYNMUSIC_READY;
+        int status=i==4?std::max(DynMusic_GameStatus(1),DynMusic_GameStatus(2)):i?DynMusic_GameStatus(i):DYNMUSIC_READY;
         if(status==DYNMUSIC_MISSING)labels[i]+=" (not installed)";
         else if(status==DYNMUSIC_UNSUPPORTED)labels[i]+=" (unsupported, plays original)";
         items.push_back(labels[i].c_str());
@@ -639,7 +639,7 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "SoundFont plays sampled General MIDI instruments, close to the Roland Sound Canvas the music was written on. "
                     "OPL is the FM synthesis of DOS sound cards, with DOOM's own instrument set. "
                     "A .sf2 bank put in the soundfonts folder beside doom.cfg replaces the bundled one."),
-                choice("music_mode","Music mode",&s.musicMode,musicModeItems(),{0,1,2,3},
+                choice("music_mode","Music mode",&s.musicMode,musicModeItems(),{0,1,2,3,4},
                     "Dynamic plays a newer DOOM's adaptive soundtrack from your own Steam install: calm exploring, rising as monsters hunt you, "
                     "boss music for bosses. Live; intermissions and missing games play the original. The Dark Ages (Opus) is unsupported."),
                 slider("dynamic_music_volume","Dynamic music volume",&s.dynamicMusicVolume,0.25,2,0.25,

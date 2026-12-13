@@ -235,6 +235,8 @@ private:
 
     bool inLevel_ = false;
     int episode_ = 0, map_ = 0, commercial_ = 0;
+    // [personal] Which game plays: the mode itself, or for the combined mode DOOM (2016) in E1-E2 (UAC tech) and Eternal in E3-E4 (hell).
+    int gameFor() const { return mode_ == DYNMUSIC_2016_ETERNAL ? (!commercial_ && episode_ >= 3 ? GAME_ETERNAL : GAME_DOOM2016) : mode_; }
     const LevelEntry *level_ = nullptr;
     int tier_ = -1, requestedTier_ = 0;
     double tierRequestAt_ = 0;
@@ -387,7 +389,7 @@ void Worker::handle(const Command &c) {
         if (mode == mode_) break;
         if (inLevel_ && level_) endLevel(true);
         mode_ = mode;
-        ensureGame(mode);
+        ensureGame(gameFor());
         if (inLevel_ && game_) startLevel();
         break;
     }
@@ -398,7 +400,7 @@ void Worker::handle(const Command &c) {
         map_ = c.b;
         commercial_ = c.c;
         requestedTier_ = 0;
-        if (mode_ != DYNMUSIC_ORIGINAL) { ensureGame(mode_); startLevel(); }
+        if (mode_ != DYNMUSIC_ORIGINAL) { ensureGame(gameFor()); startLevel(); }
         break;
     case Command::LEVEL_END:
         if (inLevel_ && level_) endLevel(true);
@@ -530,11 +532,11 @@ void DynMusic_Shutdown(void) {
 }
 
 void DynMusic_Configure(int mode, float volume, float sensitivity) {
-    mode = mode < 0 || mode >= GAME_COUNT ? 0 : mode;
+    mode = mode < 0 || mode > DYNMUSIC_2016_ETERNAL ? 0 : mode;
     g_volume = std::max(0.0f, std::min(2.0f, volume));
     g_sensitivity = std::max(0.1f, std::min(4.0f, sensitivity));
     int before = g_mode.exchange(mode);
-    if (before != mode) log("music mode: %s%s", mode ? "dynamic " : "", gameTitle(mode));
+    if (before != mode) log("music mode: %s%s", mode ? "dynamic " : "", mode == DYNMUSIC_2016_ETERNAL ? "DOOM (2016) in E1-E2 + DOOM Eternal in E3-E4" : gameTitle(mode));
     if (before != mode || mode != DYNMUSIC_ORIGINAL) {
         if (g_worker) g_worker->post({Command::CONFIGURE, mode});
     }

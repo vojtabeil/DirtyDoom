@@ -13,7 +13,8 @@
 extern "C" {
 #endif
 
-enum { DYNMUSIC_ORIGINAL = 0, DYNMUSIC_DOOM2016 = 1, DYNMUSIC_ETERNAL = 2, DYNMUSIC_DARKAGES = 3 };
+enum { DYNMUSIC_ORIGINAL = 0, DYNMUSIC_DOOM2016 = 1, DYNMUSIC_ETERNAL = 2, DYNMUSIC_DARKAGES = 3,
+       DYNMUSIC_2016_ETERNAL = 4 /* [personal] E1-E2 DOOM (2016), E3-E4 Eternal */ };
 /* Intensity tiers of the ladder. */
 enum { DYNMUSIC_AMBIENT = 0, DYNMUSIC_LIGHT = 1, DYNMUSIC_HEAVY = 2, DYNMUSIC_BOSS = 3 };
 /* What is known about a game's install (DynMusic_GameStatus). */
