@@ -44,6 +44,30 @@ Every layer can be switched off or tuned in the **F4** graphics menu, and `-corr
 
 The left half of each image is the original software renderer, the right half is DirtyDoom, with the same camera.
 
+## Iconic scenes
+
+The places every DOOM player knows, from their start positions.
+
+**E1M1, Hangar.** The very first room of DOOM.
+![E1M1](docs/images/iconic/e1m1-hangar.jpg)
+
+**E2M8, Tower of Babel.**
+![E2M8](docs/images/iconic/e2m8-tower-of-babel.jpg)
+
+**E3M1, Hell Keep.**
+![E3M1](docs/images/iconic/e3m1-hell-keep.jpg)
+
+**E3M8, Dis.**
+![E3M8](docs/images/iconic/e3m8-dis.jpg)
+
+**DOOM II MAP13, Downtown.**
+![MAP13](docs/images/iconic/map13-downtown.jpg)
+
+**DOOM II MAP30, Icon of Sin.**
+![MAP30](docs/images/iconic/map30-icon-of-sin.jpg)
+
+**[The full gallery](docs/GALLERY.md)** has more: E1M2, E1M3, E1M5, E2M1, E3M3, E4M1, MAP11, MAP20, MAP29 and others.
+
 ## Also in this fork
 
 - **Dynamic music from the newer DOOM games (optional).** In **F4 > Sound > Music mode**, the adaptive soundtrack of **DOOM (2016)** or **DOOM Eternal** plays straight from *your own* Steam install. It rises from ambient to heavy combat and boss music as monsters hunt you. A combined mode plays DOOM (2016) in E1–E2 and DOOM II MAP01–11, and Eternal in E3–E4 and DOOM II from MAP12. DOOM Eternal's original main menu theme plays on the title screen, and its end-of-level music on the intermission screen. **No music is included in this repository**, and without the games installed the original music plays. The Wwise player is a C++ port of the author's own DoomMusic player. The Dark Ages (Wwise Opus) is not supported yet.
