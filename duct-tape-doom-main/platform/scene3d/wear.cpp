@@ -145,11 +145,31 @@ bool wearOn() {
 }
 }
 
+// [personal] The flesh layer per level: how many sectors, and the strongest (for -renderview checks).
+static void logFlesh() {
+    if(!settings.fleshLayer)return;
+    int some=0,flesh=0;std::vector<std::pair<float,int>> top;
+    for(int s=0;s<numsectors;++s) {
+        float c=sectorCorruption(s);
+        if(c<=0.3f)continue;
+        ++some;flesh+=sectorHellKind(s);
+        bool liquid=(size_t)s<sectorMist.size()&&sectorMist[s].liquid;
+        const int *b=sectors[s].blockbox;
+        if(!liquid&&sectors[s].ceilingpic!=skyflatnum)top.push_back({c*(sectorHellKind(s)?2.0f:1.0f)+0.01f*(b[BOXTOP]-b[BOXBOTTOM]+b[BOXRIGHT]-b[BOXLEFT]),s});
+    }
+    std::sort(top.begin(),top.end(),[](auto &a,auto &b){return a.first>b.first;});
+    fprintf(stderr,"3D flesh: %d of %d sectors past corruption 0.3 (%d flesh hell), amount %.1f.",some,numsectors,flesh,settings.fleshAmount);
+    for(size_t i=0;i<top.size()&&i<8;++i)
+        fprintf(stderr," s%d %.2f%s (%d,%d)",top[i].second,sectorCorruption(top[i].second),sectorHellKind(top[i].second)?"f":"",
+                sectors[top[i].second].soundorg.x>>FRACBITS,sectors[top[i].second].soundorg.y>>FRACBITS);
+    fprintf(stderr,"\n");
+}
+
 // Each tic: the streaks once the level's first tic has found its panes, and
 // again whenever the panes are found anew.
 void watchWear() {
     if(gamestate!=GS_LEVEL||levelSerial!=r_levelserial)return;
-    if(wearLevelSerial!=r_levelserial) {wearLevelSerial=r_levelserial;built=true;wearPaneSerial=~0u;}
+    if(wearLevelSerial!=r_levelserial) {wearLevelSerial=r_levelserial;built=true;wearPaneSerial=~0u;logFlesh();} // [personal] logFlesh
     if(wearPaneSerial!=windowPaneSerial()) {wearPaneSerial=windowPaneSerial();buildStreaks();leaksFound=false;}
     if(!leaksFound)findLeaks();
 }
@@ -173,6 +193,20 @@ bool rainSoaked(int sector,float x,float y) {
 const std::vector<CeilingLeak> &ceilingLeaks() {
     static const std::vector<CeilingLeak> none;
     return settings.weather&&rainNow>0.01f&&levelSerial==r_levelserial?leaks:none;
+}
+
+// [personal] The sector head's w: its seed (16 bits), the flesh layer's level
+// (world/wear.glsl fleshField; 7 bits, 0-2 in 1/63.5 steps: the corruption
+// gradient past 0.3, full at 0.85, times fleshAmount) and pulse (bit 23);
+// negative for flesh hell (sectorHellKind), positive for stone and fire.
+static float fleshCode(int s) {
+    float code=(float)(hash32((uint32_t)s*2654435761u)&0xffff);
+    if(!settings.fleshLayer||settings.fleshAmount<=0)return code;
+    float c=std::clamp((sectorCorruption(s)-0.3f)/0.55f,0.0f,1.0f);
+    int level=(int)std::lround(std::clamp(c*c*(3-2*c)*settings.fleshAmount,0.0f,2.0f)*63.5f);
+    if(level<=0)return code;
+    code+=(float)(level<<16)+(settings.fleshPulse?(float)(1<<23):0.0f);
+    return sectorHellKind(s)?-code:code;
 }
 
 float wearBase() {return wearOn()?(float)numsectors:0.0f;}
@@ -207,7 +241,7 @@ void appendWear(std::vector<std::array<float,4>> &info) {
     size_t first=base+numsectors;
     std::vector<size_t> next(numsectors);
     for(int s=0;s<numsectors;++s) {
-        info[base+s]={(float)first,(float)counts[s],autoDetailDirtCode(s),(float)(hash32((uint32_t)s*2654435761u)&0xffff)}; // [personal] z: dirt context
+        info[base+s]={(float)first,(float)counts[s],autoDetailDirtCode(s),fleshCode(s)}; // [personal] z: dirt context, w: seed and flesh
         next[s]=first;first+=2*counts[s];
     }
     info.resize(first);

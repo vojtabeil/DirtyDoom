@@ -31,6 +31,7 @@
 //     10 scrapes, 11 claws, 12 scuffs, 13 bullet pocks, 14 cracks (seed
 //     bits: 1 from the top, 2 from the right, 4 glowing), 15 rust (amount
 //     < 0: water), 16 blood smear (seed bit 1: a drag mark).
+// [personal] The sector head's w also carries the flesh layer (fleshContext).
 // Part of world.frag, which declares the resources these read.
 struct Wear { float wet,streak;bool rust;float crack,grime,soot,blood;vec4 stain; };
 float wearHash(ivec2 p,uint seed) {return float(tileHash(p,seed)&0xffffu)/65535.0;}
@@ -563,6 +564,272 @@ vec3 dirtDebugColor(uint fam) {
         vec3(0.7,0.7,0.1),vec3(0,0.55,0),vec3(0.4,0.2,0),vec3(0.75),vec3(1,0.4,0.6),vec3(0.6,0,0.1),vec3(0.75,1,0.2),vec3(0.9,0,0.4),vec3(0.25,0.1,0),vec3(0.5));
     return colors[min(fam,15u)];
 }
+// [personal] The flesh layer: hell's flesh overgrowing the map where the
+// corruption gradient (scene3d/corruption.cpp) is high, in whole texels and
+// a small palette of dark reds, browns and bruise purples. The sector head's
+// w (wear.cpp fleshCode): |w| & 0xffff the sector's seed, bits 16-22 the
+// level (0-2 in 1/63.5 steps: corruption past 0.3, full at 0.85, times the
+// flesh_amount setting), bit 23 the pulse setting; negative where hell is
+// flesh (sectorHellKind), positive where it is stone and fire, which chars
+// and cracks the surfaces instead and grows only a little flesh.
+// One growth field over the map (world texels, the map's seed) decides
+// where: noise in three octaves, raised at the foot and top of walls, in
+// inside corners (the contact map), near gore and along the walls of floors
+// and ceilings, lowered by heat and traffic; the level lowers the threshold.
+// Above it the surface is tissue (lumps lit from above, creases, bruises,
+// pores, a dark rim); round it veins (isolines of a warped noise) thicken
+// toward it, and past them run as faint veins under the paint. Walls add
+// tendons up from the floor and down from the ceiling, whole panels
+// (the relief's tiles) taken over, veins along panel seams, oozing patches
+// with drips running down to a glinting drop, and sparse blisters; floors a
+// flesh carpet with a ragged fringe, sinew strands across it and organic
+// stains; ceilings dark membranes and veins. All deterministic per map.
+vec4 fleshPaint=vec4(0.0),fleshMul=vec4(0.0);uint fleshFam=0u;
+const uint FL_PATCH=1u,FL_VEIN=2u,FL_TENDON=3u,FL_OOZE=4u,FL_BLISTER=5u,FL_CARPET=6u,FL_SINEW=7u,FL_STAIN=8u,
+           FL_MEMBRANE=9u,FL_CHAR=10u,FL_CRACK=11u,FL_FRINGE=12u,FL_PANEL=13u;
+// 0 deep shadow, 1 dark flesh, 2 flesh, 3 lit flesh, 4 pale tendon, 5 bruise, 6 wet glint.
+const vec3 FLESH[7]=vec3[7](vec3(0.24,0.06,0.08),vec3(0.42,0.11,0.11),vec3(0.60,0.19,0.16),vec3(0.76,0.36,0.30),
+                            vec3(0.82,0.58,0.48),vec3(0.36,0.13,0.24),vec3(0.94,0.76,0.66));
+struct FleshCtx { float level,fl,ch;bool pulse,hot;float traffic;uint seed; };
+// Later calls paint over earlier ones (layer order); shades only darken more.
+void fleshSet(uint fam,int shade,float a) {fleshPaint=vec4(FLESH[shade],a);fleshFam=fam;}
+void fleshShade(uint fam,vec3 tint,float a) {if(a>fleshMul.a){fleshMul=vec4(tint,a);if(fleshPaint.a==0.0) fleshFam=fam;}}
+bool fleshContext(vec4 head,uint surf,out FleshCtx x) {
+    uint code=uint(abs(head.w)),dirt=uint(head.z);
+    x.level=float((code>>16)&127u)/63.5;
+    bool flesh=head.w<0.0;
+    x.pulse=((code>>23)&1u)!=0u;
+    x.hot=((dirt>>12)&1u)!=0u;x.traffic=float((dirt>>13)&3u);
+    x.fl=flesh?x.level:x.level*0.3;
+    x.ch=flesh?(x.hot?x.level*0.4:0.0):x.level*0.9;
+    x.seed=((dirt>>15)&511u)*0x9e3779b9u+0x632be5abu+surf*0x85ebca6bu;
+    return x.level>0.0;
+}
+float fleshGrowth(vec2 p,float cell,uint s) {
+    return 0.55*wearNoise(p,cell,s)+0.3*wearNoise(p,cell*0.32,s^0x1b873593u)+0.15*wearNoise(p,4.0,s^0xcc9e2d51u);
+}
+// Tissue at a texel: folds like the game's own flesh walls, contour bands
+// of a warped noise, each a dark crease, a body and a lit crest toward up;
+// bruises, rare pores; tone shifts it lighter or darker.
+int fleshTissue(vec2 t,vec2 up,uint s,float tone) {
+    vec2 warp=vec2(wearNoise(t,9.0,s^0x2f6b1a3du),wearNoise(t,9.0,s^0x6d2b79f5u))*5.0;
+    float v=wearNoise(t+warp,15.0,s^0x0b4611a5u)*4.5,f=fract(v),h=wearHash(ivec2(floor(t)),s^0x5bd1e995u);
+    float lit=wearNoise(t+warp+up*1.5,15.0,s^0x0b4611a5u)*4.5-v; // the fold rises toward up: its crest catches light
+    int shade=f<0.16?0:f<0.42?1:2;
+    if(shade==2&&f>0.7&&lit<0.0) shade=3;
+    if(shade>=2&&tone>0.04&&f>0.85&&lit<0.0) shade=4;
+    if(shade==1&&tone<-0.05) shade=f<0.3?0:1;
+    if(shade<=1&&wearNoise(t,21.0,s^0x7f4a7c15u)>0.68+tone) shade=5;
+    if(h<0.012) shade=0;
+    return shade;
+}
+// Veins round the flesh: isolines of a warped noise, thicker nearer to it
+// (near 0-1), raised by a lit texel on top (over the paint), faint under it.
+void fleshVeins(vec2 t,vec2 up,float g,float thr,float L,uint s,bool lit) {
+    if(g<thr-0.09) return;
+    vec2 warp=vec2(wearNoise(t,23.0,s^0x68e31da4u),wearNoise(t,23.0,s^0xb5297a4du))*10.0-5.0;
+    float near=saturate((g-thr)/0.25),w=0.5+0.9*near;
+    float vd=abs(wearNoise(t+warp,12.0,s^0x1b56c4e9u)-0.5)*26.0;
+    bool vein=vd<w;
+    if(!vein&&g>thr+0.05) vein=abs(wearNoise(t+warp*0.5,5.0,s^0x7a3d1c55u)-0.5)*11.0<0.5; // fine branches
+    if(vein) {
+        if(g<thr) fleshShade(FL_VEIN,vec3(0.55,0.3,0.42),g<thr-0.04?0.34:0.67);
+        else fleshSet(FL_VEIN,near>0.5&&wearHash(ivec2(floor(t/6.0)),s)<0.5?1:5,near>0.25||L>0.9?1.0:0.67);
+    } else if(lit&&g>thr&&abs(wearNoise(t-up+warp,12.0,s^0x1b56c4e9u)-0.5)*26.0<w) fleshSet(FL_VEIN,3,0.67);
+}
+// Stone and fire hell: charred patches with ash specks and cracks, the
+// deepest with a dull ember-red core (never glowing).
+void fleshChar(vec2 t,float g,float L,uint s) {
+    float thr=max(1.1-0.45*L,0.45);
+    if(g<thr-0.15) return;
+    float h=wearHash(ivec2(floor(t)),s^0x3c6ef372u);
+    if(g>thr) {
+        float d=g-thr;
+        if(h<0.03) {fleshPaint=vec4(vec3(0.46,0.44,0.42),0.67);fleshFam=FL_CHAR;}
+        fleshShade(FL_CHAR,d<0.05?vec3(0.5,0.42,0.38):vec3(0.24,0.2,0.18),d<0.05||wearNoise(t,5.0,s^0x9b05688cu)<0.4?0.67:1.0);
+    }
+    float vd=abs(wearNoise(t,10.0,s^0x510e527fu)-0.5)*22.0;
+    if(vd<0.55) {
+        if(L>0.8&&g>thr+0.04&&vd<0.3) {fleshPaint=vec4(0.42,0.08,0.03,1.0);fleshFam=FL_CRACK;}
+        else fleshShade(FL_CRACK,vec3(0.16,0.13,0.12),1.0);
+    }
+}
+float fleshPanel(ivec2 p,out ivec2 anchor) {
+    bvec2 free;
+    if(!tileAnchor(p,textureSize(relief,0),anchor,free)||all(free)) return -1.0;
+    return 1.0;
+}
+// Walls: gw the wall texel (u along the wall in world-continuous texels, z),
+// uv the texture texel, above/below the floor and ceiling, corner 0-1 how
+// close an inside corner is, gore the distance to gore.
+void fleshWall(vec2 gw,vec2 uv,float above,float below,float corner,float gore,FleshCtx x) {
+    uint s=x.seed;float L=x.fl;
+    float g=fleshGrowth(gw,40.0,s)+0.32*crease(above,44.0)+0.2*crease(below,28.0)+0.34*corner+0.3*crease(gore,56.0)-(x.hot?0.1:0.0);
+    if(x.ch>0.0) fleshChar(gw,g,x.ch,s^0x2545f491u);
+    if(L<=0.02) return;
+    float thr=max(1.1-0.42*L,0.42),veinThr=thr-0.16-0.04*L;
+    const vec2 up=vec2(0,1);
+    // Panels (the relief's tiles): whole ones taken over near the flesh, veins along the seams.
+    ivec2 p=ivec2(floor(uv)),anchor;
+    if(g>veinThr-0.05&&fleshPanel(p,anchor)>0.0) {
+        float own=wearHash(anchor,s^0x6a09e667u);
+        ivec2 a1,a2;
+        bool seam=fleshPanel(p+ivec2(1,0),a1)>0.0&&a1!=anchor||fleshPanel(p+ivec2(0,1),a2)>0.0&&a2!=anchor;
+        if(own<0.45*L&&g>thr-0.08) {int sh=fleshTissue(gw,up,s,-0.04);fleshSet(FL_PANEL,seam?0:sh,1.0);}
+        else if(seam&&g>veinThr) fleshSet(FL_VEIN,g>thr-0.05?1:5,0.67);
+    }
+    // The tissue itself, a dark rim round it, half see-through at its edge while young.
+    if(g>thr) {
+        float d=g-thr;
+        fleshSet(FL_PATCH,d<0.025?0:fleshTissue(gw,up,s,0.0),d<0.07&&L<1.0?0.67:1.0);
+    }
+    fleshVeins(gw,up,g,veinThr,L,s,true);
+    // Tendons: strands up from the floor and down from the ceiling out of the
+    // flesh, three texels with a pale ridge, swelling into knots, thinning to a point.
+    if(g>veinThr-0.04) {
+        int bucket=int(floor(gw.x/11.0));
+        uint h=tileHash(ivec2(bucket,77),s^0x3243f6a8u);
+        if(float(h&0xffffu)/65535.0<0.5*min(L,1.5)) {
+            float fromTop=float((h>>16)&1u),len=12.0+wearHash(ivec2(bucket,78),s)*44.0*min(L,1.5);
+            float run=fromTop>0.5?below:above;
+            if(run<len) {
+                float sway=(wearNoise(vec2(float(bucket)*13.1,gw.y),14.0,s^0x85a308d3u)-0.5)*8.0;
+                float xc=float(bucket)*11.0+3.0+5.0*wearHash(ivec2(bucket,79),s)+sway;
+                int ix=int(floor(gw.x))-int(floor(xc)),row=int(floor(gw.y));
+                bool knot=wearHash(ivec2(bucket,row/3),s^0x9e3779b9u)<0.18;
+                int wide=run>len-5.0?1:run>len-12.0?2:knot?4:3;
+                if(ix==0) fleshSet(FL_TENDON,4,1.0);
+                else if(ix>0&&ix<wide) fleshSet(FL_TENDON,ix==wide-1&&wide>2?1:2,1.0);
+                else if(ix==-1&&wide>1) fleshSet(FL_TENDON,knot?2:0,1.0);
+                else if(ix==wide||ix==-2&&knot) fleshSet(FL_TENDON,0,0.67);
+            }
+        }
+    }
+    // Oozing patches: a wet ragged patch with drips running down, one glinting drop each.
+    if(L>0.2) {
+        ivec2 cell=ivec2(floor(gw/vec2(34.0,56.0)));
+        for(int k=0;k<2;++k) {
+            ivec2 cc=cell+ivec2(0,k);
+            uint h=tileHash(cc,s^0x4d2c8a1fu);
+            if(float(h&0xffffu)/65535.0>=0.32*min(L,1.6)) continue;
+            vec2 c=(vec2(cc)+vec2(0.2+0.6*dirtHash(1u,0u,h),0.3+0.5*dirtHash(2u,0u,h)))*vec2(34.0,56.0);
+            float cAbove=above+c.y-gw.y;
+            if(cAbove<6.0||0.55*wearNoise(c,40.0,s)+0.27+0.32*crease(cAbove,44.0)<veinThr-0.05) continue;
+            float r=3.0+4.0*dirtHash(3u,0u,h);
+            vec2 d=gw-c;
+            float e=length(d/vec2(r,r*0.7))+(wearNoise(gw,3.0,h)-0.5)*0.5;
+            if(e<1.0) {
+                fleshShade(FL_OOZE,vec3(0.5,0.3,0.27),e<0.6?1.0:0.67);
+                if(e<0.7&&wearHash(ivec2(floor(gw)),h)<0.05) fleshSet(FL_OOZE,6,0.67);
+                continue;
+            }
+            if(abs(d.x)>r*0.9) continue;
+            int col=int(floor(gw.x));
+            float own=wearHash(ivec2(col,0),h),group=wearHash(ivec2(col>>1,1),h);
+            if(group>0.4) continue;
+            float run=min(6.0+(16.0+30.0*min(L,1.5))*own*own,cAbove-2.0),depth=-d.y-r*0.3;
+            if(depth<0.0||depth>=run) continue;
+            if(depth>=run-1.0) fleshSet(FL_OOZE,1,1.0);
+            else if(depth>=run-2.0) fleshSet(FL_OOZE,own>0.35?6:1,1.0);
+            else fleshShade(FL_OOZE,vec3(0.46,0.27,0.24),depth<run*0.5?1.0:0.67);
+        }
+    }
+    // Blisters: round, a dark core, a light rim lit from above, a glint, a shadow under.
+    if(g>thr-0.04) {
+        ivec2 cell=ivec2(floor(gw/22.0));
+        uint h=tileHash(cell,s^0x1f83d9abu);
+        if(float(h&0xffffu)/65535.0<0.22*min(L,1.5)) {
+            vec2 c=vec2(cell)*22.0+5.0+12.0*vec2(dirtHash(1u,0u,h),dirtHash(2u,0u,h));
+            float r=1.6+2.0*dirtHash(3u,0u,h);
+            vec2 d=floor(gw)+0.5-c;float dist=length(d);
+            if(dist<r*0.45) fleshSet(FL_BLISTER,0,1.0);
+            else if(dist<r) fleshSet(FL_BLISTER,d.y>0.0?(abs(d.x+r*0.4)<0.7&&abs(d.y-r*0.6)<0.8?6:4):2,1.0);
+            else if(dist<r+1.0&&d.y<0.0) fleshSet(FL_BLISTER,0,0.67);
+        }
+    }
+}
+// Floors: the carpet creeps from the walls (edge: distance to them) and
+// from gore; a fringe of strands round it, sinew across, stains. Kept a
+// little lighter than the walls' flesh so monsters stay readable.
+void fleshFloor(vec2 t,float edge,float gore,FleshCtx x) {
+    uint s=x.seed;float L=x.fl;
+    float g=fleshGrowth(t,56.0,s)+0.42*crease(edge,48.0)+0.4*crease(gore,72.0)-0.08*x.traffic-(x.hot?0.1:0.0);
+    if(x.ch>0.0) fleshChar(t,g,x.ch,s^0x2545f491u);
+    if(L<=0.02) return;
+    float thr=max(1.12-0.4*L,0.5),fringe=thr-0.12;
+    // Stains: one ragged blob in some cells, reddish brown.
+    {
+        ivec2 cell=ivec2(floor(t/52.0));
+        uint h=tileHash(cell,s^0x9b05688cu);
+        if(float(h&0xffffu)/65535.0<0.3*min(L,1.5)) {
+            vec2 c=(vec2(cell)+0.35+0.3*vec2(dirtHash(1u,0u,h),dirtHash(2u,0u,h)))*52.0;
+            float e,b=genBlob(t,c,6.0+12.0*dirtHash(3u,0u,h),h,e);
+            if(b>0.0) fleshShade(FL_STAIN,vec3(0.62,0.38,0.34),b>0.7?0.67:0.34);
+        }
+    }
+    if(g<fringe-0.25) return;
+    if(g>thr) {
+        float d=g-thr;
+        int sh=fleshTissue(t,vec2(0,1),s,0.06);
+        fleshSet(FL_CARPET,d<0.02?1:sh==0&&wearHash(ivec2(floor(t)),s)>0.3?1:sh,d<0.06?0.67:1.0);
+    } else if(g>fringe) {
+        float vd=abs(wearNoise(t,9.0,s^0x6c8e9cf5u)-0.5)*20.0;
+        if(vd<0.5+1.2*(g-fringe)/0.12) fleshSet(FL_FRINGE,1,1.0);
+    }
+    // Sinew: pale strands stretched across the floor near the carpet, a shadow texel beside.
+    if(L>0.3) {
+        vec2 gc=t/64.0;ivec2 cell=ivec2(floor(gc)),o=ivec2(fract(gc.x)<0.5?-1:1,fract(gc.y)<0.5?-1:1);
+        for(int k=0;k<4;++k) {
+            ivec2 cc=cell+(k==1?ivec2(o.x,0):k==2?ivec2(0,o.y):k==3?o:ivec2(0));
+            uint h=tileHash(cc,s^0x5be0cd19u);
+            if(float(h&0xffffu)/65535.0>=0.35*min(L,1.5)) continue;
+            vec2 c=(vec2(cc)+0.3+0.4*vec2(dirtHash(1u,0u,h),dirtHash(2u,0u,h)))*64.0;
+            if(0.55*wearNoise(c,56.0,s)+0.27<fringe-0.3) continue;
+            float a=dirtHash(3u,0u,h)*3.14159265,l=14.0+16.0*dirtHash(4u,0u,h);
+            vec2 dir=vec2(cos(a),sin(a)),q=floor(t)+0.5-c;
+            float along=dot(q,dir),across=dot(q,vec2(-dir.y,dir.x))-sin(along*0.12+dirtHash(5u,0u,h)*6.0)*1.5;
+            if(abs(along)>l) continue;
+            if(abs(across)<0.55) fleshSet(FL_SINEW,abs(along)<l-3.0?4:3,1.0);
+            else if(across>0.55&&across<1.6) fleshSet(FL_SINEW,0,0.67);
+        }
+    }
+}
+// Ceilings: dark mottled membranes from the walls, veins round them and
+// branching out from near the walls.
+void fleshCeiling(vec2 t,float edge,FleshCtx x) {
+    uint s=x.seed;float L=x.fl;
+    float g=fleshGrowth(t,48.0,s)+0.45*crease(edge,48.0);
+    if(x.ch>0.0) fleshChar(t,g,x.ch,s^0x2545f491u);
+    if(L<=0.02) return;
+    float thr=max(1.1-0.42*L,0.45),veinThr=thr-0.16-0.04*L;
+    if(g>thr) {
+        float d=g-thr;
+        int sh=fleshTissue(t,vec2(0,1),s,-0.1);
+        fleshSet(FL_MEMBRANE,d<0.025?0:sh>=3&&wearHash(ivec2(floor(t)),s)<0.6?2:sh,1.0);
+    }
+    fleshVeins(t,vec2(0,1),g,veinThr,L,s,false);
+    if(edge<40.0) {
+        ivec2 cell=ivec2(floor(t/72.0));
+        uint h=tileHash(cell,s^0x3c6ef372u);
+        if(float(h&0xffffu)/65535.0<0.5*min(L,1.5)) {
+            vec2 c=(vec2(cell)+0.3+0.4*vec2(dirtHash(1u,0u,h),dirtHash(2u,0u,h)))*72.0;
+            float v=genWalk(floor(t)+0.5,c,26.0,h,0.6);
+            if(v>0.0) fleshSet(FL_VEIN,v>0.8?1:5,1.0);
+        }
+    }
+}
+// The very slow breathing of heavy flesh: a third of a step brighter or
+// darker, in a wave across the map.
+void fleshBreathe(vec2 t,FleshCtx x) {
+    if(!x.pulse||fleshPaint.a<=0.0||x.fl<0.6||fleshFam==FL_CHAR||fleshFam==FL_CRACK||fleshFam==FL_SINEW) return;
+    float p=round(sin(c.fog.w*1.85+(t.x+t.y)*0.015));
+    fleshPaint.rgb*=1.0+0.07*p*saturate((x.fl-0.6)*2.0);
+}
+vec3 fleshDebugColor(uint fam) {
+    const vec3 colors[14]=vec3[14](vec3(0.5),vec3(0.9,0.1,0.35),vec3(1,0.6,0),vec3(1),vec3(0.35,0.85,1),vec3(1,1,0.3),vec3(0.6,0.15,0.9),
+        vec3(0.95,0.9,0.6),vec3(0.6,0.3,0.15),vec3(0.3,0.1,0.6),vec3(0.2),vec3(1,0.3,0),vec3(0.95,0.5,0.75),vec3(0.55,0,0.2));
+    return colors[min(fam,13u)];
+}
 Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     Wear w=Wear(0.0,0.0,false,0.0,0.0,0.0,0.0,vec4(0.0));
     uint base=uint(c.right.w);
@@ -582,6 +849,7 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
             w.crack=max(w.crack,k.x);w.wet=max(w.wet,k.y);
         }
         {uint ds;bool lf;DirtCtx dx=dirtContext(head,info,2u,ds,lf);dirtField(t,dx,ds);} // [personal] dirt
+        {FleshCtx fx;if(fleshContext(head,2u,fx)) {fleshCeiling(t,flatContact(t,sector,true),fx);fleshBreathe(t,fx);}} // [personal] flesh
         return w;
     }
     if(ground) {
@@ -592,7 +860,8 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
         }
         if(base==0u) return w;
         vec4 head=sectorInfo[base+sector];
-        uint first=uint(head.x),count=uint(head.y),seed=uint(head.w);
+        uint first=uint(head.x),count=uint(head.y),seed=uint(abs(head.w))&0xffffu;
+        float gore=1e4; // [personal] distance to the nearest gore stain (flesh)
         for(uint i=0u;i<count;++i) {
             vec4 a=sectorInfo[first+2u*i],b=sectorInfo[first+2u*i+1u];
             if(uint(a.x)==6u) {
@@ -602,6 +871,7 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
             }
             if(uint(a.x)==9u) {
                 uint s=uint(b.x)*0x9e3779b9u+11u;float r=length(t-a.yz),edge=a.w*(0.6+0.5*wearNoise(t,5.0,s));
+                gore=min(gore,r-a.w);
                 if(r<edge) w.blood=max(w.blood,adThirds(b.y*(r<edge*0.6?1.0:0.67)));
                 else if(r<edge*1.9&&wearHash(ivec2(t),s^0x68bc21ebu)<0.06) w.blood=max(w.blood,adThirds(b.y*0.67));
                 continue;
@@ -625,6 +895,8 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
             uint ds;bool lf;DirtCtx dx=dirtContext(head,info,0u,ds,lf);
             dx.edge=flatContact(t,sector,false);
             if(!lf) dirtField(t,dx,ds);
+            FleshCtx fx; // [personal] flesh carpet, never on liquids
+            if(!lf&&fleshContext(head,0u,fx)) {fleshFloor(t,dx.edge,gore,fx);fleshBreathe(t,fx);}
         }
         return w;
     }
@@ -640,9 +912,11 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     uint markKey=vStatic!=0u&&((vStatic-1u)&3u)!=3u?((vStatic-1u)>>3)*2u+(((vStatic-1u)>>2)&1u):0xffffffffu;
     ivec2 markTexel=ivec2(floor(vUV.x),floor(world.z));
     bool clean=false;
+    float gore=1e4; // [personal] distance to the nearest gore stain (flesh)
     for(uint i=0u;i<count;++i) {
         vec4 a=sectorInfo[first+2u*i];
         uint kind=uint(a.x);
+        if(kind==9u) {gore=min(gore,length(world.xy-a.yz)-a.w);continue;}
         if(kind==20u) {if(uint(a.y)==markKey) clean=true;continue;} // [personal] a wall the dirt leaves alone
         if(kind>=10u) {if(uint(a.y)==markKey) wallMark(kind,markTexel,a,sectorInfo[first+2u*i+1u]);continue;}
         if(kind==6u) {
@@ -677,7 +951,20 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
         vec2 dt=markKey!=0xffffffffu?vec2(floor(vUV.x),floor(world.z))+0.5:vec2(alongWall,floor(world.z)+0.5);
         if(markKey!=0xffffffffu) ds^=markKey*0x27d4eb2fu;
         dirtField(dt,dx,ds);
+        // [personal] Flesh: in the wall's own texels and a seed per wall side, like
+        // the dirt (the screen-space normal is too noisy far from the origin to
+        // give world-continuous coordinates); inside corners from the contact map.
+        FleshCtx fx;
+        if(fleshContext(head,1u,fx)) {
+            vec2 gw=dt;
+            vec2 cuv=(world.xy+normal.xy*32.0-c.map.xy)*c.map.z/vec2(textureSize(contact,0));
+            float corner=crease(textureLod(contact,cuv,0.0).r*contactRange,32.0);
+            if(markKey!=0xffffffffu) fx.seed^=markKey*0x27d4eb2fu;
+            fleshWall(gw,vUV,dx.above,dx.below,corner,gore,fx);
+            fleshBreathe(gw,fx);
+        }
     }
+    if(fleshPaint.a>0.0) markGlow=0.0; // [personal] flesh grows over glowing cracks
     return w;
 }
 // A worn plate's grime at a texel, in thirds: packed into the painted seams
@@ -727,6 +1014,7 @@ vec3 applyWear(vec3 color,Wear w,float emission) {
         if(dirt>0.0) loud=mix(loud,dirtDebugColor(dirtFam),max(dirt,0.5));
         float mark=max(max(markDark,markLight),max(markTint.a,markGlow));
         if(mark>0.0) loud=mix(loud,markDebugColor(markKind),max(mark,0.67));
+        if(max(fleshPaint.a,fleshMul.a)>0.0) loud=mix(loud,fleshDebugColor(fleshFam),0.85); // [personal] flesh
         return loud;
     }
     if(w.stain.a>0.0) color*=mix(vec3(1),w.stain.rgb,w.stain.a*keep);
@@ -741,5 +1029,14 @@ vec3 applyWear(vec3 color,Wear w,float emission) {
     if(markLight>0.0) color=mix(color,min(max(color*1.45,color+0.1),vec3(1)),markLight*keep);
     if(markTint.a>0.0) color*=mix(vec3(1),markTint.rgb,markTint.a*keep);
     if(markGlow>0.0) color=mix(color,vec3(1.0,0.45,0.12),markGlow*0.85);
+    // [personal] Flesh over it all: darkening (veins under the paint, ooze, char),
+    // then tissue, keeping a little of the texel's own light and dark.
+    if(fleshMul.a>0.0) color*=mix(vec3(1),fleshMul.rgb,fleshMul.a*keep);
+    if(fleshPaint.a>0.0) {
+        // Texels already red (flesh, blood, red marble): hell's own, a third only.
+        float red=color.r>1.6*color.g&&color.r>1.4*color.b&&color.r>0.12?0.34:1.0;
+        float own=clamp(0.88+0.3*(dot(color,vec3(0.299,0.587,0.114))-0.35),0.75,1.1);
+        color=mix(color,fleshPaint.rgb*own,fleshPaint.a*keep*red);
+    }
     return color;
 }
