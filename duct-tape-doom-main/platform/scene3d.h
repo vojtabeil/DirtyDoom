@@ -169,6 +169,11 @@ struct Settings {
     int bilePools=1; // [personal] Bile and acid pools, trails and residue stains in corrupted areas (bile.cpp).
     int goreTrails=1; // [personal] Gore smears, drag trails, claw streaks and splatters (corruption, monsters, corpses).
     float filthAmount=1.0f; // [personal] How much bile and gore (0-2; 1 clearly visible in E3/E4).
+    int steam=1; // [personal] Steam from wall vents, ceiling exhausts, floor grates and leaking pipes in tech areas.
+    float steamAmount=1.0f; // [personal] How many steam sources (0-2; 1 moderate).
+    int hellRifts=1; // [personal] Glowing, steaming rifts in floors and walls of hellish areas.
+    float hellRiftsAmount=1.0f; // [personal] How many rifts (0-2; 1 moderate).
+    float riftLight=0.3f; // [personal] Strength of the rifts' faint flickering light (0-1.5).
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
