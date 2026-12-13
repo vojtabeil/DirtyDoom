@@ -556,7 +556,8 @@ void build() {
                     z=ceil-9; // the joint, at the pipe's middle (its 10 rows from 4 under the ceiling)
                 }
                 float side=unit(p.order,4)<0.5f?-1.0f:1.0f;
-                float dx=nx*0.45f+tx*side*0.85f,dy=ny*0.45f+ty*side*0.85f,dz=-0.2f,l=std::sqrt(dx*dx+dy*dy+dz*dz);
+                // Down and along the wall from the joint: a slanting jet reads from every side.
+                float dx=nx*0.35f+tx*side*0.7f,dy=ny*0.35f+ty*side*0.7f,dz=-0.62f,l=std::sqrt(dx*dx+dy*dy+dz*dz);
                 src.kind=K_JET;src.x=wall.a.x+tx*along+nx*1.5f;src.y=wall.a.y+ty*along+ny*1.5f;src.z=z;
                 src.dx=dx/l;src.dy=dy/l;src.dz=dz/l;
                 src.period=4.5f+4*unit(p.order,5);src.burst=1.6f+1.6f*unit(p.order,6);
