@@ -161,6 +161,10 @@ struct Settings {
     float detailPropsAmount=1.0f; // [personal] Their density (0-3, 1 subtle).
     int detailCards=1; // [personal] Detail cards: cobwebs, cables, chains, floor debris, posters and hazard stripes placed from the map.
     float detailCardsAmount=0.5f; // [personal] How many detail cards (0-1.5; 0.5 subtle).
+    int infrastructure=1; // [personal] Procedural ducts, pipes, conduits, cable bundles and trays along walls and ceilings in tech areas.
+    float infrastructureAmount=1.0f; // [personal] How many runs (0-2; 1 clearly visible).
+    int organicGrowth=1; // [personal] Flesh tendrils, sinew and nodes creeping through corrupted areas (later episodes).
+    float organicGrowthAmount=1.0f; // [personal] How much growth (0-2).
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.
     int doorLight=1; // Light from a bright room spills through a door as it opens.

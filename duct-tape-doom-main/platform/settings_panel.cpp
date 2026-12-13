@@ -439,6 +439,17 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "stripes by hazards. Never at doors, switches or pickups. The wear debug option paints them in loud colours."),
                 slider("detail_cards_amount","Detail cards amount",&s.detailCardsAmount,0,1.5,0.05,
                     "How many detail cards: 0.5 is subtle.",[](const Settings &d){return d.detailCards!=0;}),
+                check("infrastructure","Infrastructure runs",&s.infrastructure, // [personal]
+                    "Ventilation ducts, pipes with valves and flanges, conduits with junction boxes, sagging cable bundles and "
+                    "cable trays run along the walls and ceilings of tech areas, the same every time. Never on doors, switches, "
+                    "lifts or secret doors and always well above your head. The wear debug option paints them in loud colours."),
+                slider("infrastructure_amount","Infrastructure amount",&s.infrastructureAmount,0,2,0.1,
+                    "How many infrastructure runs there are; 1 is clearly visible.",[](const Settings &d){return d.infrastructure!=0;}),
+                check("organic_growth","Organic growth",&s.organicGrowth, // [personal]
+                    "In corrupted and hellish areas (later episodes) tendrils of flesh and sinew creep out of the wall joints, "
+                    "wrap round pipes and ducts, spill from vents and hang from the ceiling, with bulbous nodes."),
+                slider("organic_growth_amount","Organic growth amount",&s.organicGrowthAmount,0,2,0.1,
+                    "How much organic growth there is.",[](const Settings &d){return d.organicGrowth!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},
