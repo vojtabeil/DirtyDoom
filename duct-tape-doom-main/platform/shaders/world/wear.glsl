@@ -401,6 +401,168 @@ vec3 markDebugColor(uint tag) {
     if(kind==18u) return shape==1u?vec3(0.4,1,0.7):vec3(0.2,0.5,0.35);
     return shape==1u?vec3(0.9,0.2,0.5):vec3(1,0.45,0.85);
 }
+// [personal] The dirt field (autodetail.cpp autoDetailDirtCode): grime,
+// stains and filth over every floor, wall and ceiling texel, no records.
+// Features sit on a jittered world cell grid (floors 80, walls 56, ceilings
+// 96 texels); each cell's hash, seeded by the map, decides whether it has
+// one and generates its shape procedurally (noise blobs, rings, random
+// walks, drips, trails, speckle, rays, with sizes, aspect, rotation,
+// roughness, steps and turns of its own), so none repeats. The context
+// chooses where and what: the sector's theme (tech, corrupted, hell),
+// traffic (doors, switches, lifts, teleporters), damp and heat (liquids,
+// lava beside it), light level (dark rooms dirtier), open sky, the height
+// on the wall (hand height, the foot, under the ceiling), the distance to
+// walls and corners on floors, and the surface (drips run down walls).
+// Sector code (sector head z): level*100 (8 bits), theme (2), liquid floor,
+// damp, hot, traffic (2), map seed (9 bits).
+float dirtDark=0.0,dirtLight=0.0;vec4 dirtTint=vec4(0.0);uint dirtFam=0u;
+const uint DM_GRIME=0u,DM_OIL=1u,DM_RUST=2u,DM_WATER=3u,DM_MOULD=4u,DM_DUST=5u,DM_SCUFF=6u,DM_CRACK=7u,
+           DM_SOOT=8u,DM_ASH=9u,DM_FLESH=10u,DM_GORE=11u,DM_BILE=12u,DM_VEIN=13u,DM_SCORCH=14u,DM_COUNT=15u;
+struct DirtCtx { float level,light,above,below,edge,hell;uint surf,traffic;bool damp,hot,outdoor; };
+float dirtHash(uint a,uint b,uint seed) {return float(tileHash(ivec2(int(a),int(b)),seed)&0xffffu)/65535.0;}
+void dirtPut(uint fam,float v,float strength) {
+    v=adThirds(v*strength);
+    if(v<=0.0) return;
+    // How each material marks the texel: darker, lighter, or its own colour.
+    if(fam==DM_GRIME||fam==DM_OIL||fam==DM_SCUFF||fam==DM_CRACK||fam==DM_SOOT||fam==DM_SCORCH) {if(v>dirtDark){dirtDark=v;dirtFam=fam;}return;}
+    if(fam==DM_DUST||fam==DM_ASH) {if(v>dirtLight){dirtLight=v;dirtFam=fam;}return;}
+    vec3 tint=fam==DM_RUST?vec3(0.74,0.46,0.3):fam==DM_WATER?vec3(0.62,0.6,0.54):fam==DM_MOULD?vec3(0.55,0.64,0.4):
+              fam==DM_FLESH?vec3(0.7,0.34,0.32):fam==DM_GORE?vec3(0.42,0.1,0.07):fam==DM_BILE?vec3(0.8,0.84,0.36):vec3(0.55,0.08,0.12);
+    if(v>dirtTint.a) {dirtTint=vec4(tint,v);dirtFam=fam;}
+}
+// Generators, all in texels around a feature centre c of radius r.
+float genBlob(vec2 t,vec2 c,float r,uint h,out float e) {
+    float a=dirtHash(1u,0u,h)*3.14159265,asp=0.45+0.55*dirtHash(2u,0u,h);
+    vec2 d=t-c;d=vec2(d.x*cos(a)+d.y*sin(a),-d.x*sin(a)+d.y*cos(a));
+    float freq=max(2.0,r*(0.25+0.35*dirtHash(3u,0u,h))),rough=0.35+0.6*dirtHash(4u,0u,h);
+    e=length(d/vec2(r,r*asp))+(wearNoise(t,freq,h)-0.5)*rough+(wearHash(ivec2(t),h^0x2545f491u)-0.5)*0.12;
+    return e<1.0?(e<0.5?1.0:0.67):0.0;
+}
+float genWalk(vec2 t,vec2 c,float r,uint h,float width) {
+    int steps=3+int(dirtHash(5u,0u,h)*3.99);
+    float a=dirtHash(6u,0u,h)*6.2831853,turn=0.5+1.0*dirtHash(7u,0u,h),len=r*2.0/float(steps);
+    vec2 p=c-vec2(cos(a),sin(a))*r*0.8,fork=p;float fa=a,v=0.0;
+    for(int i=0;i<steps;++i) {
+        a+=(dirtHash(uint(i),8u,h)-0.5)*turn;
+        vec2 q=p+vec2(cos(a),sin(a))*len*(0.7+0.6*dirtHash(uint(i),9u,h));
+        if(segmentDistance(t,p,q)<width*(1.0-0.1*float(i))) v=max(v,1.0-0.12*float(i));
+        if(i==1){fork=q;fa=a+(dirtHash(10u,0u,h)<0.5?-1.0:1.0)*(0.6+0.6*dirtHash(11u,0u,h));}
+        p=q;
+    }
+    if(dirtHash(12u,0u,h)<0.6) for(int i=0;i<2;++i) {
+        fa+=(dirtHash(uint(i),13u,h)-0.5)*turn;
+        vec2 q=fork+vec2(cos(fa),sin(fa))*len*0.8;
+        if(segmentDistance(t,fork,q)<0.5) v=max(v,0.67);
+        fork=q;
+    }
+    return v;
+}
+// Columns running down (up: a plume) from the top of the feature.
+float genDrip(vec2 t,vec2 c,float r,uint h,bool up) {
+    vec2 d=t-c;
+    float width=r*(0.3+0.5*dirtHash(14u,0u,h));
+    if(up) {if(d.y<-2.0||abs(d.x)>width*(0.4+0.6*saturate((d.y+2.0)/r))) return 0.0;}
+    else if(abs(d.x)>width) return 0.0;
+    int col=int(floor(t.x));
+    float own=wearHash(ivec2(col,0),h),group=wearHash(ivec2(col/2,1),h);
+    float run=r*(0.4+1.4*mix(group,own,0.4)*mix(group,own,0.4)),top=r*0.3;
+    float depth=up?d.y:top-d.y;
+    if(group>0.65||depth<0.0||depth>run) return 0.0;
+    return depth<2.0?1.0:(1.0-depth/run)*0.9+0.1;
+}
+float genTrail(vec2 t,vec2 c,float r,uint h) {
+    float a=dirtHash(15u,0u,h)*3.14159265;
+    vec2 d=t-c;d=vec2(d.x*cos(a)+d.y*sin(a),-d.x*sin(a)+d.y*cos(a));
+    if(abs(d.x)>r) return 0.0;
+    float wave=sin(d.x*(0.08+0.1*dirtHash(16u,0u,h))+dirtHash(17u,0u,h)*6.0)*r*0.15;
+    if(dirtHash(18u,0u,h)<0.5) { // Footprints, left and right.
+        float step=5.0+2.0*dirtHash(19u,0u,h),k=floor(d.x/step),m=d.x-k*step;
+        float side=mod(k,2.0)<1.0?2.0:-2.0;
+        return m<3.0&&abs(d.y-wave-side)<1.2&&wearHash(ivec2(int(k),3),h)>0.15?(abs(d.x)<r*0.6?0.67:0.34):0.0;
+    }
+    return abs(d.y-wave)<0.8+dirtHash(20u,0u,h)&&wearHash(ivec2(t),h)>0.2?(abs(d.x)<r*0.6?1.0:0.67):0.0; // A drag line.
+}
+// What a feature here is made of: weights from the context.
+uint dirtMaterial(DirtCtx x,uint h) {
+    float w[15];
+    float hl=x.hell,tech=1.0-hl,damp=x.damp?1.0:0.0,hot=x.hot?1.0:0.0,traffic=float(x.traffic)/3.0,out_=x.outdoor?1.0:0.0;
+    if(x.surf==0u) {
+        float edge=1.0-saturate(x.edge/32.0);
+        w=float[15](3.0,2.0*tech,1.0*tech,0.5+2.0*damp,1.5*damp+0.8*out_,1.0+2.5*edge,1.0+3.0*traffic,1.5+out_,0.4+2.0*hot,1.6*hl+2.0*hot,3.0*hl,2.0*hl,1.5*hl+2.0*damp*hl,1.2*hl,0.6*hl+1.5*hot);
+    } else if(x.surf==1u) {
+        float foot=1.0-saturate(x.above/40.0),hand=1.0-saturate(abs(x.above-46.0)/16.0),top=1.0-saturate(x.below/40.0);
+        w=float[15](2.0+2.5*hand*traffic,0.3*tech,1.2*tech+0.6*top,0.8+2.0*out_+1.5*damp+1.0*top,(2.5*damp+2.0*out_)*foot,0.6*foot,1.2*foot+hand*traffic,1.3,0.5+2.5*hot+1.0*top,0.8*hot,3.0*hl,1.2*hl,1.2*hl+1.0*damp*hl,2.5*hl,0.5*hl+hot);
+    } else {
+        w=float[15](1.5,0.0,0.4*tech,2.0+2.0*damp,1.0*damp,0.0,0.0,1.5,1.5+3.0*hot,0.0,1.8*hl,0.8*hl,0.6*hl,1.8*hl,0.4*hl+hot);
+    }
+    float total=0.0;
+    for(int i=0;i<15;++i) total+=w[i];
+    float pick=dirtHash(21u,0u,h)*total;
+    for(int i=0;i<15;++i) {pick-=w[i];if(pick<0.0) return uint(i);}
+    return DM_GRIME;
+}
+void dirtFeature(vec2 t,ivec2 cell,float size,DirtCtx x,uint seed) {
+    uint h=tileHash(cell,seed);
+    float density=clamp((0.22+0.3*x.level)*(1.0+0.5*(1.0-x.light))*(x.surf==2u?0.7:1.0),0.0,0.95);
+    if(float(h&0xffffu)/65535.0>=density) return;
+    vec2 c=(vec2(cell)+0.25+0.5*vec2(dirtHash(30u,0u,h),dirtHash(31u,0u,h)))*size;
+    float r=size*(0.12+0.38*dirtHash(32u,0u,h)*dirtHash(33u,0u,h)+0.1*dirtHash(34u,0u,h));
+    if(length(t-c)>r*1.6) return;
+    uint m=dirtMaterial(x,h);
+    float strength=min(1.0,0.45+0.35*x.level*dirtHash(35u,0u,h)+0.25*x.hell),e,v=0.0;
+    bool wall=x.surf==1u;
+    if(m==DM_CRACK) v=genWalk(t,c,r,h,0.5);
+    else if(m==DM_VEIN) v=genWalk(t,c,r,h,dirtHash(36u,0u,h)<0.4?0.9:0.55);
+    else if(m==DM_SCUFF) v=wall?genWalk(t,c,r*0.6,h,0.5)*0.67:genTrail(t,c,r,h);
+    else if(m==DM_GORE&&!wall&&dirtHash(37u,0u,h)<0.4) v=genTrail(t,c,r,h);
+    else if(wall&&(m==DM_WATER||m==DM_RUST||m==DM_BILE&&dirtHash(37u,0u,h)<0.5)) v=genDrip(t,c,r,h,false);
+    else if(wall&&m==DM_SOOT) v=genDrip(t,c,r,h,true);
+    else if(m==DM_WATER||m==DM_BILE||m==DM_RUST&&!wall) { // Tide marks and rings: the edge of a dried spill.
+        float b=genBlob(t,c,r,h,e);
+        v=abs(e-0.85)*r<0.8?1.0:(e<0.8&&dirtHash(38u,0u,h)<0.5?0.34:0.0);
+    } else if(m==DM_ASH||m==DM_MOULD&&dirtHash(37u,0u,h)<0.5) {
+        float b=genBlob(t,c,r,h,e);
+        v=b>0.0&&wearHash(ivec2(t),h^0x68bc21ebu)<(e<0.5?0.6:0.3)?0.67:0.0;
+    } else if(m==DM_SCORCH) {
+        vec2 d=t-c;float ang=atan(d.y,d.x),ray=wearHash(ivec2(int(floor((ang+3.15)*3.0)),5),h);
+        v=genBlob(t,c,r*(0.6+0.6*ray),h,e);
+        if(e<0.35) v=1.0;
+    } else v=genBlob(t,c,r,h,e);
+    if(v>0.0) dirtPut(m,v,strength);
+}
+// The field at a texel t of a surface (0 floor, 1 wall, 2 ceiling).
+void dirtField(vec2 t,DirtCtx x,uint seed) {
+    if(x.level<=0.0) return;
+    float size=x.surf==0u?80.0:x.surf==1u?56.0:96.0;
+    vec2 g=t/size;ivec2 cell=ivec2(floor(g));ivec2 o=ivec2(fract(g.x)<0.5?-1:1,fract(g.y)<0.5?-1:1);
+    dirtFeature(t,cell,size,x,seed);
+    dirtFeature(t,cell+ivec2(o.x,0),size,x,seed);
+    dirtFeature(t,cell+ivec2(0,o.y),size,x,seed);
+    dirtFeature(t,cell+o,size,x,seed);
+    // Under it all: broad mottled grime and dark specks, more in hell.
+    float mott=0.65*wearNoise(t,20.0+8.0*float(x.surf),seed^0x9e3779b9u)+0.35*wearNoise(t,5.0,seed^0x1b873593u)+(wearHash(ivec2(t),seed^0x27d4eb2fu)-0.5)*0.1;
+    if(mott>0.75-0.03*x.level-0.04*x.hell) dirtPut(DM_GRIME,0.5,1.0);
+    if(wearHash(ivec2(t),seed^0x85ebca6bu)<0.006*x.level*(1.0+2.0*x.hell)) dirtPut(x.hell>0.6&&wearHash(ivec2(t),seed)<0.5?DM_GORE:DM_GRIME,1.0,0.67);
+}
+DirtCtx dirtContext(vec4 head,vec4 info,uint surf,out uint seed,out bool liquidFloor) {
+    uint code=uint(head.z);
+    DirtCtx x;
+    x.level=float(code&255u)/100.0;
+    uint theme=(code>>8)&3u;
+    x.hell=float(theme)*0.5;
+    liquidFloor=((code>>10)&1u)!=0u;
+    x.damp=((code>>11)&1u)!=0u;x.hot=((code>>12)&1u)!=0u;
+    x.traffic=(code>>13)&3u;
+    seed=((code>>15)&511u)*0x9e3779b9u+0x7f4a7c15u+surf*0x85ebca6bu;
+    x.light=saturate(info.x);x.outdoor=info.w>0.0;x.surf=surf;
+    x.above=0.0;x.below=0.0;x.edge=48.0;
+    return x;
+}
+vec3 dirtDebugColor(uint fam) {
+    const vec3 colors[16]=vec3[16](vec3(0.35,0.35,0.75),vec3(0.5,0.3,0.1),vec3(0.85,0.4,0.25),vec3(0.2,0.5,1),vec3(0.2,0.8,0.2),vec3(0.9,0.9,0.7),
+        vec3(0.7,0.7,0.1),vec3(0,0.55,0),vec3(0.4,0.2,0),vec3(0.75),vec3(1,0.4,0.6),vec3(0.6,0,0.1),vec3(0.75,1,0.2),vec3(0.9,0,0.4),vec3(0.25,0.1,0),vec3(0.5));
+    return colors[min(fam,15u)];
+}
 Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     Wear w=Wear(0.0,0.0,false,0.0,0.0,0.0,0.0,vec4(0.0));
     uint base=uint(c.right.w);
@@ -419,6 +581,7 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
             vec2 k=crackAt(t,a.yz,a.w,uint(sectorInfo[first+2u*i+1u].x)*0x9e3779b9u+1u);
             w.crack=max(w.crack,k.x);w.wet=max(w.wet,k.y);
         }
+        {uint ds;bool lf;DirtCtx dx=dirtContext(head,info,2u,ds,lf);dirtField(t,dx,ds);} // [personal] dirt
         return w;
     }
     if(ground) {
@@ -458,6 +621,11 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
             float inner=1.0-across/limit;
             if(wearHash(ivec2(t),seed^0x85ebca6bu)*0.5<inner) w.wet=max(w.wet,a.w*(0.55+0.45*inner));
         }
+        { // [personal] dirt, gathering against the walls
+            uint ds;bool lf;DirtCtx dx=dirtContext(head,info,0u,ds,lf);
+            dx.edge=flatContact(t,sector,false);
+            if(!lf) dirtField(t,dx,ds);
+        }
         return w;
     }
     if(!wall) return w;
@@ -471,9 +639,11 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     // [personal] Wall marks: this wall side (not see-through middles) and its texel.
     uint markKey=vStatic!=0u&&((vStatic-1u)&3u)!=3u?((vStatic-1u)>>3)*2u+(((vStatic-1u)>>2)&1u):0xffffffffu;
     ivec2 markTexel=ivec2(floor(vUV.x),floor(world.z));
+    bool clean=false;
     for(uint i=0u;i<count;++i) {
         vec4 a=sectorInfo[first+2u*i];
         uint kind=uint(a.x);
+        if(kind==20u) {if(uint(a.y)==markKey) clean=true;continue;} // [personal] a wall the dirt leaves alone
         if(kind>=10u) {if(uint(a.y)==markKey) wallMark(kind,markTexel,a,sectorInfo[first+2u*i+1u]);continue;}
         if(kind==6u) {
             uint s=uint(sectorInfo[first+2u*i+1u].x)*0x85ebca6bu+3u;
@@ -500,6 +670,13 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
         // Outside they darken while it rains.
         if(outdoors) streak*=1.0+0.4*c.up.w;
         if(streak>w.streak) {w.streak=streak;w.rust=a.w<0.0;}
+    }
+    if(!clean&&!(vStatic!=0u&&((vStatic-1u)&3u)==3u)) { // [personal] dirt, in the wall's own texels (not see-through middles)
+        uint ds;bool lf;DirtCtx dx=dirtContext(head,info,1u,ds,lf);
+        dx.above=world.z-info.y;dx.below=info.z-world.z;
+        vec2 dt=markKey!=0xffffffffu?vec2(floor(vUV.x),floor(world.z))+0.5:vec2(alongWall,floor(world.z)+0.5);
+        if(markKey!=0xffffffffu) ds^=markKey*0x27d4eb2fu;
+        dirtField(dt,dx,ds);
     }
     return w;
 }
@@ -546,6 +723,8 @@ vec3 applyWear(vec3 color,Wear w,float emission) {
         if(w.soot>0.0) loud=mix(loud,vec3(1,1,0),w.soot);
         if(w.blood>0.0) loud=mix(loud,vec3(1,0,0),w.blood);
         if(w.wet>0.0) loud=mix(loud,vec3(0,0.3,1),min(w.wet,1.0));
+        float dirt=max(max(dirtDark,dirtLight),dirtTint.a);
+        if(dirt>0.0) loud=mix(loud,dirtDebugColor(dirtFam),max(dirt,0.5));
         float mark=max(max(markDark,markLight),max(markTint.a,markGlow));
         if(mark>0.0) loud=mix(loud,markDebugColor(markKind),max(mark,0.67));
         return loud;
@@ -553,6 +732,10 @@ vec3 applyWear(vec3 color,Wear w,float emission) {
     if(w.stain.a>0.0) color*=mix(vec3(1),w.stain.rgb,w.stain.a*keep);
     if(w.soot>0.0) color*=1.0-0.62*w.soot*keep;
     if(w.blood>0.0) color*=mix(vec3(1),vec3(0.52,0.13,0.1),w.blood*keep);
+    // [personal] Dirt: grime, stains and filth.
+    if(dirtDark>0.0) color*=1.0-0.5*dirtDark*keep;
+    if(dirtLight>0.0) color=mix(color,min(max(color*1.3,color+0.06),vec3(1)),dirtLight*keep);
+    if(dirtTint.a>0.0) color*=mix(vec3(1),dirtTint.rgb,dirtTint.a*keep);
     // [personal] Wall marks: dark pits and gouges, bright bare scrapes, stains, glowing cracks.
     if(markDark>0.0) color*=1.0-0.62*markDark*keep;
     if(markLight>0.0) color=mix(color,min(max(color*1.45,color+0.1),vec3(1)),markLight*keep);

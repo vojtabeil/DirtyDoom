@@ -698,6 +698,9 @@ void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();
 // [personal] autodetail_marks.cpp: wall marks (kinds 10-19) appended to the records.
 void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::vector<AutoDetailRecord> &out);
+// [personal] The dirt field's context per sector (and kind 20 clean walls); its code for the sector head.
+void autoDetailDirt(uint32_t seed,int lump,float level,std::vector<float> &codes,std::vector<AutoDetailRecord> &out);
+float autoDetailDirtCode(int sector);
 
 // exposure.cpp
 void exposureShutdown();

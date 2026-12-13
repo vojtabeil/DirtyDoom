@@ -595,6 +595,12 @@ struct Builder {
     }
 };
 
+// A texture the dirt leaves alone: doors, switches, signs, lights, screens,
+// fire, sky, see-through and animated artwork.
+bool cleanTexture(const WallClass &c) {
+    const unsigned noBits=ADT_ANIMATED|ADT_MASKED|ADT_READABLE|ADT_EMISSIVE|ADT_SCREENS|ADT_SMALL_LIGHTS|ADT_NEVER_VISIBLE|ADT_BLOOD_FLOW|ADT_SLIME_DRIP;
+    return keepAway(c)||c.cls==ADC_FIRE_WALL||c.cls==ADC_SKY||c.cls==ADC_GRATE||c.cls==ADC_LIFT_STEP||(c.bits&noBits);
+}
 std::vector<MapThing> mapThingsOf(int lump) {
     std::vector<MapThing> out;
     if(lump<0)return out;
@@ -610,6 +616,63 @@ std::vector<MapThing> mapThingsOf(int lump) {
 }
 } // namespace
 
+// The dirt field's context per sector (world/wear.glsl dirtContext): level
+// (the setting, stronger in corrupted and hell rooms), theme from the
+// sector's own walls and the map, traffic from the special lines on its
+// edge, damp and heat from liquids beside it, a liquid floor, the map seed;
+// and kind 20 records for the wall sides the dirt leaves alone.
+void autoDetailDirt(uint32_t seed,int lump,float level,std::vector<float> &codes,std::vector<AutoDetailRecord> &out) {
+    codes.assign(std::max(numsectors,0),0.0f);
+    if(level<=0||numsectors<=0)return;
+    std::vector<AutoDetailRecord> none;
+    Builder b(seed,0.6f,1.0f,none);
+    b.findMovers();b.findSpans();b.findTheme(lump);
+    int mapTheme=b.theme==ADM_HELL||b.theme==ADM_FLESH?2:b.theme==ADM_CORRUPTED?1:0;
+    std::vector<float> hell(numsectors,0),all(numsectors,0);
+    std::vector<int> traffic(numsectors,0);
+    std::vector<char> damp(numsectors,0),hot(numsectors,0);
+    auto liquid=[](int s){return (size_t)s<sectorMist.size()&&sectorMist[s].liquid;};
+    auto heat=[](int s){return (size_t)s<sectorMist.size()&&sectorMist[s].hot;};
+    for(int i=0;i<numlines;++i) {
+        const line_t &line=lines[i];
+        float len=units(std::abs(line.dx))+units(std::abs(line.dy));
+        int sp=line.special;
+        bool moves=sp&&!(sp==12||sp==13||sp==17||sp==35||sp==79||sp==80||sp==81||sp==104||sp==138||sp==139||sp==48);
+        for(int side=0;side<2;++side) {
+            if(line.sidenum[side]<0)continue;
+            const side_t &sd=sides[line.sidenum[side]];
+            int s=int(sd.sector-sectors);
+            const sector_t *back=side?line.frontsector:line.backsector;
+            if(moves)++traffic[s];
+            if(back) {int o=int(back-sectors);if(liquid(o)){if(heat(o))hot[s]=1;else damp[s]=1;}}
+            bool clean=sp!=0;
+            for(int t:{sd.toptexture,sd.midtexture,sd.bottomtexture}) {
+                if(t<=0)continue;
+                WallClass c=classify(t);
+                if(cleanTexture(c))clean=true;
+                all[s]+=len;if(hellish(c))hell[s]+=len;
+            }
+            if(clean)out.push_back({s,{20.0f,(float)(i*2+side),0,0},{0,0,0,0}});
+        }
+    }
+    int themes[3]={},damps=0,hots=0,busy=0;
+    size_t cleanSides=0;
+    for(const AutoDetailRecord &r:out)cleanSides+=r.a[0]==20.0f;
+    for(int s=0;s<numsectors;++s) {
+        float ratio=all[s]>0?hell[s]/all[s]:0;
+        int theme=ratio>=0.45f?2:ratio>=0.12f?1:0;
+        if(mapTheme==2)theme=std::max(theme,ratio>=0.2f?2:1);
+        else if(mapTheme==1)theme=std::max(theme,ratio>=0.3f?2:ratio>=0.05f?1:0);
+        if(liquid(s)){if(heat(s))hot[s]=1;else damp[s]=1;}
+        float l=std::clamp(level*(theme==2?1.7f:theme==1?1.35f:1.0f),0.0f,2.55f);
+        uint32_t code=((seed&511u)<<15)|((uint32_t)std::min(traffic[s],3)<<13)|((uint32_t)hot[s]<<12)|((uint32_t)damp[s]<<11)|
+                      ((uint32_t)liquid(s)<<10)|((uint32_t)theme<<8)|(uint32_t)std::lround(l*100);
+        codes[s]=(float)code;
+        ++themes[theme];damps+=damp[s];hots+=hot[s];busy+=traffic[s]>0;
+    }
+    fprintf(stderr,"3D autodetail: dirt level %.2f; sectors tech %d, corrupted %d, hell %d; damp %d, hot %d, with traffic %d; %zu clean wall sides.\n",
+            level,themes[0],themes[1],themes[2],damps,hots,busy,cleanSides);
+}
 void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::vector<AutoDetailRecord> &out) {
     if(numlines<=0||numsectors<=0)return;
     size_t before=out.size();

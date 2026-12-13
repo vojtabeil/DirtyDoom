@@ -421,6 +421,10 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "a corpse. Never on doors, switches or signs; the same every time.",[](const Settings &d){return d.autoDetail!=0;}),
                 slider("auto_detail_marks_amount","Wall mark density",&s.autoDetailMarksAmount,0,2,0.1, // [personal]
                     "How many wall marks there are.",[](const Settings &d){return d.autoDetail!=0&&d.autoDetailMarks!=0;}),
+                slider("dirt_amount","Dirt",&s.dirtAmount,0,2,0.1, // [personal]
+                    "Grime, stains and filth over every floor, wall and ceiling, generated from the map and fitting each place: "
+                    "scuffed trails by doors, dust against walls, damp and mould by water, soot by fire, rust and oil in the base, "
+                    "flesh, bile and gore in hell. 0 is off.",[](const Settings &d){return d.autoDetail!=0;}),
                 check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
                     "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue; wall marks: "
                     "scrapes orange to yellow, pink, lavender and pale cyan by shape, claws sky blue (burned navy), scuffs lime, bullet "

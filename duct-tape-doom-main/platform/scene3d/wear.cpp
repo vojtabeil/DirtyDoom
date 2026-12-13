@@ -207,7 +207,7 @@ void appendWear(std::vector<std::array<float,4>> &info) {
     size_t first=base+numsectors;
     std::vector<size_t> next(numsectors);
     for(int s=0;s<numsectors;++s) {
-        info[base+s]={(float)first,(float)counts[s],0,(float)(hash32((uint32_t)s*2654435761u)&0xffff)};
+        info[base+s]={(float)first,(float)counts[s],autoDetailDirtCode(s),(float)(hash32((uint32_t)s*2654435761u)&0xffff)}; // [personal] z: dirt context
         next[s]=first;first+=2*counts[s];
     }
     info.resize(first);
