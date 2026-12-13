@@ -176,6 +176,9 @@ struct Settings {
     int hellRifts=1; // [personal] Glowing, steaming rifts in floors and walls of hellish areas.
     float hellRiftsAmount=1.0f; // [personal] How many rifts (0-2; 1 moderate).
     float riftLight=0.3f; // [personal] Strength of the rifts' faint flickering light (0-1.5).
+    int epicBarrels=1; // [personal] Exploding barrels fling burning acid everywhere (barrel_fx.cpp); drawing only.
+    float epicBarrelsAmount=1.0f; // [personal] How much acid and fire (0-2; 1 default).
+    float epicBarrelsLight=1.0f; // [personal] The fire's light strength (0-3), allowed above layer_added.
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).

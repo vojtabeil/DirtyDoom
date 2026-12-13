@@ -456,7 +456,8 @@ std::array<float,3> paletteColor(const std::array<float,3> &color) {
     if(nearest.empty())nearest.assign(32*32*32,-1);
     int cell[3];for(int c=0;c<3;++c)cell[c]=std::clamp((int)std::lround(color[c]*31),0,31);
     int16_t &index=nearest[(cell[0]*32+cell[1])*32+cell[2]];
-    const byte *palette=(const byte*)W_CacheLumpName((char*)"PLAYPAL",PU_CACHE);
+    static const int playpal=W_GetNumForName((char*)"PLAYPAL"); // [personal] a name lookup scans every lump: once
+    const byte *palette=(const byte*)W_CacheLumpNum(playpal,PU_CACHE);
     if(index<0) {
         int best=1<<30;
         for(int i=0;i<256;++i) {

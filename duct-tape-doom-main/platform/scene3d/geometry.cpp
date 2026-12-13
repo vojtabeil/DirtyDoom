@@ -772,6 +772,7 @@ void geometry(const Uniforms &camera,float fraction) {
     buildSafetyMarkings(camera); // [personal]
     buildCorruptionDebug(camera); // [personal]
     buildFilth(camera); // [personal] bile.cpp
+    buildEpicBarrels(camera); // [personal] barrel_fx.cpp
     buildInfrastructure(camera); // [personal] after buildSolidMapMesh: craters hide chunks instead of clipping them
     buildPipeDrips(camera); // [personal] after buildInfrastructure: its drip points and hidden chunks
     buildHeat(camera);

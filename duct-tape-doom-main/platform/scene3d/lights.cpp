@@ -369,6 +369,7 @@ void collectFlashes(float fraction,const Uniforms &camera) {
         float x,y,z;interpolatedPosition(thing,fraction,x,y,z);
         appendLight(x,y,z+24,448,barrelLight(thing),frameGlow(thing.sprite,thing.frame),&thing,0.75f);
     }
+    epicBarrelLights(camera); // [personal] barrel_fx.cpp
     std::sort(decorations.begin(),decorations.end(),[](const Candidate &a,const Candidate &b) {return a.distance<b.distance;});
     staticFog.clear();lightKind=I_RENDER3D_LIGHT_DECORATION;
     for(size_t n=0;n<std::min(size_t(10),decorations.size());++n) {

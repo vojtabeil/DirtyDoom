@@ -752,6 +752,11 @@ bool infrastructureChunkHidden(int chunk);
 // [personal] pipe_drips.cpp: drips and puddles under some of those points.
 void buildPipeDrips(const Uniforms &camera);
 void pipeDripsShutdown();
+// [personal] barrel_fx.cpp: epic barrel explosions (render side only): decals, flames,
+// fireball and particles each frame; the fire's light from collectFlashes.
+void buildEpicBarrels(const Uniforms &camera);
+void epicBarrelLights(const Uniforms &camera);
+void epicBarrelsShutdown();
 // [personal] Research clutter (detail_cards.cpp builds the context, cards and
 // props both use it): per sector, how much a lab or office it is (0-1, the
 // episode's share included; 0 outdoors) and how burnt (hell, E3/E4). Cached per level.
