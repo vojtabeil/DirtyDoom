@@ -173,6 +173,9 @@ struct Settings {
     float infrastructureAmount=1.0f; // [personal] How many runs (0-2; 1 clearly visible).
     int organicGrowth=1; // [personal] Flesh tendrils, sinew and nodes creeping through corrupted areas (later episodes).
     float organicGrowthAmount=1.0f; // [personal] How much growth (0-2).
+    int fleshProps=1; // [personal] Flesh voxel objects in corrupted areas: masses in corners and wall seams, ceiling sacs and cocoons, membranes, pustules, viscera.
+    float fleshPropsAmount=1.0f; // [personal] How many (0-2; 1 clearly visible in E3/E4).
+    int fleshPulseProps=1; // [personal] The large flesh masses and sacs breathe slowly.
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.
     int doorLight=1; // Light from a bright room spills through a door as it opens.

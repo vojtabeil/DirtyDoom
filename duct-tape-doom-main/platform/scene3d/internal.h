@@ -698,6 +698,12 @@ void detailPropsDraw(const Uniforms &camera);
 bool detailPropKey(int key);
 std::vector<Vertex> detailPropMesh(int key);
 void detailPropsShutdown();
+// [personal] flesh_props.cpp: procedural flesh voxel objects by the corruption
+// gradient (instances join voxelDraws; meshes served to the voxel uploader by key).
+void fleshPropsDraw(const Uniforms &camera);
+bool fleshPropKey(int key);
+std::vector<Vertex> fleshPropMesh(int key);
+void fleshPropsShutdown();
 // [personal] ground_relief.cpp: small visual unevenness of outdoor (and natural
 // indoor) floors. groundReliefFrame once per frame before the flats;
 // groundReliefFlat emits a leaf's displaced floor (false: draw it flat);
