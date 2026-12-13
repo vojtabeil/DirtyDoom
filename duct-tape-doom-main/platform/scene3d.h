@@ -163,6 +163,8 @@ struct Settings {
     float detailPropsAmount=1.0f; // [personal] Their density (0-3, 1 subtle).
     int detailCards=1; // [personal] Detail cards: cobwebs, cables, chains, floor debris, posters and hazard stripes placed from the map.
     float detailCardsAmount=0.5f; // [personal] How many detail cards (0-1.5; 0.5 subtle).
+    int safetyMarkings=1; // [personal] Safety tape on step edges, hazard bands and fall warning signs at drops in clean tech areas.
+    float safetyMarkingsAmount=1.0f; // [personal] How many (0-2; 1 default).
     int acidSpills=1; // [personal] Acid spilled under some explosive barrels, corroded rings under others.
     float acidAmount=0.5f; // [personal] How much acid (0-1.5; 0.5 moderate).
     int acidDrips=1; // [personal] Acid dripping from a low ceiling onto a few barrels.

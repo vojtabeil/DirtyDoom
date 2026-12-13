@@ -463,6 +463,13 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "stripes by hazards. Never at doors, switches or pickups. The wear debug option paints them in loud colours."),
                 slider("detail_cards_amount","Detail cards amount",&s.detailCardsAmount,0,1.5,0.05,
                     "How many detail cards: 0.5 is subtle.",[](const Settings &d){return d.detailCards!=0;}),
+                check("safety_markings","Safety markings",&s.safetyMarkings, // [personal]
+                    "Industrial markings in the clean base areas, the same every time: worn yellow and black tape along the "
+                    "edges of steps, heavier hazard bands along bigger drops, and a small fall warning sign (a pictogram, no "
+                    "text) on a wall nearby. Fades out where hell has taken over; never on doors, lifts or teleporters. The "
+                    "wear debug option paints them in loud colours."),
+                slider("safety_markings_amount","Safety markings amount",&s.safetyMarkingsAmount,0,2,0.1, // [personal]
+                    "How many edges get marked: 1 is the default.",[](const Settings &d){return d.safetyMarkings!=0;}),
                 check("acid_spills","Acid spills",&s.acidSpills, // [personal]
                     "Under some explosive barrels the acid has leaked out and run off to one side: a small dark green puddle "
                     "with a dried crust, thin runs and a few faintly glowing texels; under others a corroded ring. The same "

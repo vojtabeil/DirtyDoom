@@ -723,6 +723,9 @@ void groundReliefShutdown();
 void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();
 void buildAcid(const Uniforms &camera); // [personal] acid.cpp
+// [personal] safety_markings.cpp: step tape, drop hazard bands and fall warning signs in clean tech areas.
+void buildSafetyMarkings(const Uniforms &camera);
+void safetyMarkingsShutdown();
 void acidShutdown();
 // [personal] Research clutter (detail_cards.cpp builds the context, cards and
 // props both use it): per sector, how much a lab or office it is (0-1, the
