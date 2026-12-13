@@ -403,6 +403,14 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("worn_plates","Worn plates",&s.wornPlates,
                     "Plain metal plates show years of use: grime packed into their seams, dull blotches, boot scuffs low down, "
                     "and a duller sheen. Only on plates that are otherwise blank, such as the fronts of DOOM's computer desks."),
+                check("auto_detail","Generated wear",&s.autoDetail, // [personal]
+                    "Grime at the foot of walls and along them on the floor, stains just above liquids, soot over fires, dried "
+                    "blood under corpses and a few puddles, generated from the map itself and the same every time."),
+                slider("auto_detail_amount","Generated wear strength",&s.autoDetailAmount,0,1.5,0.05,
+                    "How strong the generated wear is.",[](const Settings &d){return d.autoDetail!=0;}),
+                check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
+                    "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue.",
+                    [](const Settings &d){return d.autoDetail!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},

@@ -251,10 +251,10 @@ void main() {
     SectorLit lit=sectorLighting(bakeNormal,mapped,sector,bakeFlags);
     float light=lit.light;
     // Weather and wear (world/wear.glsl): streaks and wet ground.
-    Wear wear=Wear(0.0,0.0,false,0.0,0.0);
+    Wear wear=Wear(0.0,0.0,false,0.0,0.0,0.0,0.0,vec4(0.0));
     if(mapped&&!blood&&!glassy&&cycleMean.a==0.0) wear=surfaceWear(vWorld,normal,sector,bakeFlags);
     // Worn plates (frameMean.a 16 and up, wornPlate in scene3d/scene.cpp).
-    if(mapped&&!blood&&!glassy&&frameMean.a>=15.5) {wear.grime=plateGrime(vUV,vWorld,normal,sector,vStatic);plateWear=wear.grime;}
+    if(mapped&&!blood&&!glassy&&frameMean.a>=15.5) {plateWear=plateGrime(vUV,vWorld,normal,sector,vStatic);wear.grime=max(wear.grime,plateWear);} // [personal] keep generated grime
     // Grounding: things resting on the floor darken over their lowest 24
     // units in colormap-like 1/16 steps; vSun holds strength and height.
     float grounding=1.0;

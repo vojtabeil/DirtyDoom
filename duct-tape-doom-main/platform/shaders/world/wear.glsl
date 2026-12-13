@@ -20,8 +20,13 @@
 //   3 wet patch: (3, depth in, -, amount), (a, b) along the room's side
 //   4 ceiling crack: (4, center, reach), (seed, -, -, -)
 //   5 puddle: (5, center, radius), (seed, -, -, amount)
+// [personal] Autodetail (scene3d/autodetail.cpp):
+//   6 grime: (6, amount, wall band height, floor reach), (seed, -, -, -)
+//   7 waterline: (7, band height, amount, -), (tint rgb, seed)
+//   8 soot: (8, x, y, z), (radius, amount, seed, -)
+//   9 blood: (9, x, y, radius), (seed, amount, -, -)
 // Part of world.frag, which declares the resources these read.
-struct Wear { float wet,streak;bool rust;float crack,grime; };
+struct Wear { float wet,streak;bool rust;float crack,grime,soot,blood;vec4 stain; };
 float wearHash(ivec2 p,uint seed) {return float(tileHash(p,seed)&0xffffu)/65535.0;}
 float wearNoise(vec2 p,float cell,uint seed) {
     vec2 g=p/cell;ivec2 i=ivec2(floor(g));vec2 f=fract(g);f=f*f*(3.0-2.0*f);
@@ -73,8 +78,18 @@ float bakedWetness(vec2 t) {
     float a=texelFetch(flatLight,cell,0).a;
     return a>0.0?(a*255.0-1.0)/254.0:-1.0;
 }
+// [personal] Autodetail shapes, all in whole texels and thirds like the rest of wear.
+float adThirds(float v) {return round(saturate(v)*3.0)/3.0;}
+// Soot over a fire: strongest above the flame, fading out and down, ragged.
+float adSoot(vec3 t,vec4 a,vec4 b) {
+    vec3 d=t-a.yzw;
+    if(d.z<-b.x*0.3) return 0.0;
+    float r=length(vec3(d.xy,d.z*(d.z>0.0?0.55:1.6)));
+    float reach=b.x*(0.75+0.5*wearNoise(t.xy+t.z,6.0,uint(b.z)*0x9e3779b9u+5u));
+    return r<reach?adThirds(b.y*pow(1.0-r/reach,0.8)):0.0;
+}
 Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
-    Wear w=Wear(0.0,0.0,false,0.0,0.0);
+    Wear w=Wear(0.0,0.0,false,0.0,0.0,0.0,0.0,vec4(0.0));
     uint base=uint(c.right.w);
     vec4 info=sectorInfo[sector];
     bool outdoors=info.w>0.0;
@@ -86,6 +101,7 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
         uint first=uint(head.x),count=uint(head.y);
         for(uint i=0u;i<count;++i) {
             vec4 a=sectorInfo[first+2u*i];
+            if(uint(a.x)==8u) {w.soot=max(w.soot,adSoot(vec3(t,floor(world.z)+0.5),a,sectorInfo[first+2u*i+1u]));continue;}
             if(uint(a.x)!=4u) continue;
             vec2 k=crackAt(t,a.yz,a.w,uint(sectorInfo[first+2u*i+1u].x)*0x9e3779b9u+1u);
             w.crack=max(w.crack,k.x);w.wet=max(w.wet,k.y);
@@ -103,6 +119,17 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
         uint first=uint(head.x),count=uint(head.y),seed=uint(head.w);
         for(uint i=0u;i<count;++i) {
             vec4 a=sectorInfo[first+2u*i],b=sectorInfo[first+2u*i+1u];
+            if(uint(a.x)==6u) {
+                float d=flatContact(t,sector,false),limit=a.w*(0.4+0.6*wearNoise(t,9.0,uint(b.x)*0x85ebca6bu+7u));
+                if(d<limit) w.grime=max(w.grime,adThirds(a.y*(1.0-d/limit)*(wearHash(ivec2(t),uint(b.x)^0x2545f491u)<0.12?0.5:1.0)));
+                continue;
+            }
+            if(uint(a.x)==9u) {
+                uint s=uint(b.x)*0x9e3779b9u+11u;float r=length(t-a.yz),edge=a.w*(0.6+0.5*wearNoise(t,5.0,s));
+                if(r<edge) w.blood=max(w.blood,adThirds(b.y*(r<edge*0.6?1.0:0.67)));
+                else if(r<edge*1.9&&wearHash(ivec2(t),s^0x68bc21ebu)<0.06) w.blood=max(w.blood,adThirds(b.y*0.67));
+                continue;
+            }
             if(uint(a.x)==5u) {
                 float r=length(t-a.yz),edge=a.w*(0.75+0.5*wearNoise(t,4.0,uint(b.x)*0x85ebca6bu+3u));
                 if(r<edge+2.0) w.wet=max(w.wet,(r<edge?1.0:0.6)*b.w);
@@ -122,12 +149,32 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     }
     if(!wall) return w;
     if(outdoors&&c.up.w>0.0) w.wet=c.up.w*(0.2+0.3*(1.0-saturate((world.z-info.y)/64.0)));
-    if(base==0u||(flags&FEATURE_WINDOW_STREAKS)==0u||vStatic==0u) return w;
+    if(base==0u) return w;
+    bool streaks=(flags&FEATURE_WINDOW_STREAKS)!=0u&&vStatic!=0u;
     vec4 head=sectorInfo[base+sector];
-    uint first=uint(head.x),count=uint(head.y),key=((vStatic-1u)>>3)*2u+(((vStatic-1u)>>2)&1u);
+    uint first=uint(head.x),count=uint(head.y),key=streaks?((vStatic-1u)>>3)*2u+(((vStatic-1u)>>2)&1u):0xffffffffu;
+    // [personal] Along the wall, in whole texels, for the autodetail bands.
+    float alongWall=floor(dot(world.xy,vec2(-normal.y,normal.x)))+0.5,height=floor(world.z-info.y)+0.5;
     for(uint i=0u;i<count;++i) {
         vec4 a=sectorInfo[first+2u*i];
-        if(uint(a.x)!=1u||uint(a.y)!=key||world.z>=a.z) continue;
+        uint kind=uint(a.x);
+        if(kind==6u) {
+            uint s=uint(sectorInfo[first+2u*i+1u].x)*0x85ebca6bu+3u;
+            float limit=a.z*(0.45+0.55*wearNoise(vec2(alongWall,0.0),9.0,s));
+            if(height<limit) w.grime=max(w.grime,adThirds(a.y*pow(1.0-height/limit,0.8)*(wearHash(ivec2(alongWall,height),s^0x27d4eb2fu)<0.15?0.5:1.0)));
+            continue;
+        }
+        if(kind==7u) {
+            vec4 b=sectorInfo[first+2u*i+1u];uint s=uint(b.w)*0xc2b2ae35u+9u;
+            float line=a.y*(0.6+0.4*wearNoise(vec2(alongWall,0.0),7.0,s));
+            if(height<line+1.0) {
+                float st=abs(height-line)<1.0?a.z:a.z*(0.45+0.4*(1.0-height/max(line,1.0)));
+                if(st>w.stain.a) w.stain=vec4(b.rgb,adThirds(st));
+            }
+            continue;
+        }
+        if(kind==8u) {w.soot=max(w.soot,adSoot(vec3(floor(world.xy)+0.5,floor(world.z)+0.5),a,sectorInfo[first+2u*i+1u]));continue;}
+        if(kind!=1u||uint(a.y)!=key||world.z>=a.z) continue;
         vec4 b=sectorInfo[first+2u*i+1u];
         vec2 edge=b.zw-b.xy;float len=length(edge);
         if(len<1.0) continue;
@@ -174,5 +221,18 @@ vec3 applyWear(vec3 color,Wear w,float emission) {
     if(w.wet>0.0) color*=1.0-0.36*min(w.wet,1.0)*keep;
     if(w.crack>0.0) color*=1.0-0.75*w.crack*keep;
     if(w.grime>0.0) color*=mix(vec3(1),vec3(0.6,0.55,0.48),w.grime*keep);
+    // [personal] Autodetail; debug (c.layers.w 2) paints it loud to check placement.
+    if(c.layers.w>1.5) {
+        vec3 loud=color;
+        if(w.grime>0.0) loud=mix(loud,vec3(1,0,1),w.grime);
+        if(w.stain.a>0.0) loud=mix(loud,vec3(0,1,1),w.stain.a);
+        if(w.soot>0.0) loud=mix(loud,vec3(1,1,0),w.soot);
+        if(w.blood>0.0) loud=mix(loud,vec3(1,0,0),w.blood);
+        if(w.wet>0.0) loud=mix(loud,vec3(0,0.3,1),min(w.wet,1.0));
+        return loud;
+    }
+    if(w.stain.a>0.0) color*=mix(vec3(1),w.stain.rgb,w.stain.a*keep);
+    if(w.soot>0.0) color*=1.0-0.62*w.soot*keep;
+    if(w.blood>0.0) color*=mix(vec3(1),vec3(0.52,0.13,0.1),w.blood*keep);
     return color;
 }

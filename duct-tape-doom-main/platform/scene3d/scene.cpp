@@ -277,7 +277,7 @@ void sceneShutdown() {
     imagesShutdown();mapShutdown();causticsShutdown();clearSurfaceLights();lightsShutdown();glassLightShutdown();exposureShutdown();
     bakeAtlasShutdown();sunShutdown();lightBakeShutdown();clearStaticGrid();indirectShutdown();
     rubbleEmissionVertices.clear();bodyMotionShutdown();impactsShutdown();bloodShutdown();splashesShutdown();glassShutdown();shotLightsShutdown();
-    weatherShutdown();wearShutdown();
+    weatherShutdown();wearShutdown();autoDetailShutdown();
 }
 // A new level, or the first after shutdown: each part forgets the last
 // level, then the map and what is built from it at level load.
@@ -434,7 +434,7 @@ FrameView prepareFrame(int w,int h) {
     camera.projection[2]=P_TinyActor(players[displayplayer].mo)?.0625f:1;camera.projection[3]=32768;
     camera.style[0]=settings.ps2Style&&worldPending;
     // [personal] Light layer weights; w=1 marks them valid (zero-initialised Uniforms elsewhere mean "unweighted").
-    camera.layers[0]=settings.layerSector;camera.layers[1]=settings.layerBaked;camera.layers[2]=settings.layerAdded;camera.layers[3]=1;
+    camera.layers[0]=settings.layerSector;camera.layers[1]=settings.layerBaked;camera.layers[2]=settings.layerAdded;camera.layers[3]=settings.autoDetailDebug?2.0f:1.0f; // 2: autodetail debug colours
     camera.effects[0]=settings.filter;camera.effects[1]=settings.retro;
     camera.texFilter[0]=settings.sharpSoftness;camera.texFilter[1]=settings.paletteMips&&settings.filter;
     // A carried torch's colormap (Game_Torch) becomes real light (lights.cpp).

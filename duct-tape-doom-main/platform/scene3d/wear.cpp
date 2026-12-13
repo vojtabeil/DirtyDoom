@@ -141,7 +141,7 @@ void findLeaks() {
 }
 
 bool wearOn() {
-    return worldPending&&levelSerial==r_levelserial&&built&&(settings.windowStreaks||settings.weather);
+    return worldPending&&levelSerial==r_levelserial&&built&&(settings.windowStreaks||settings.weather||settings.autoDetail); // [personal] autoDetail
 }
 }
 
@@ -197,6 +197,8 @@ void appendWear(std::vector<std::array<float,4>> &info) {
         dynamic.push_back({l.sector,{(float)WEAR_CRACK,l.x,l.y,14+6*hashUnit(1,0,l.seed)},{seed,0,0,0}});
         dynamic.push_back({l.sector,{(float)WEAR_PUDDLE,l.x,l.y,7+4*hashUnit(2,0,l.seed)},{seed,0,0,1}});
     }
+    // [personal] Autodetail records (grime, waterlines, soot, blood, puddles).
+    for(const AutoDetailRecord &d:autoDetailRecords())dynamic.push_back({d.sector,d.a,d.b});
     for(const Record &r:dynamic)all.push_back(&r);
     std::vector<int> counts(numsectors,0);
     for(const Record *r:all)if(r->sector>=0&&r->sector<numsectors)++counts[r->sector];

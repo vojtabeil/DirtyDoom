@@ -682,6 +682,10 @@ const std::vector<CeilingLeak> &ceilingLeaks();
 bool rainSoaked(int sector,float x,float y);
 void watchWear();
 void wearShutdown();
+// [personal] autodetail.cpp: deterministic visual wear records (world/wear.glsl kinds 5-9).
+struct AutoDetailRecord { int sector; std::array<float,4> a,b; };
+const std::vector<AutoDetailRecord> &autoDetailRecords();
+void autoDetailShutdown();
 
 // exposure.cpp
 void exposureShutdown();

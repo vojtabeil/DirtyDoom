@@ -152,6 +152,9 @@ struct Settings {
     int authored=1; // Authored episodes (Game_Mood): hand-picked looks for the game's own maps (DOOM's E1 night in the rain); off: the derived look everywhere.
     int weather=1; // Rain under the sky: 0 never, 1 where an authored episode has it, 2 always.
     int wornPlates=1; // Plain metal plates (Game_WornPlate) show years of use: grime in the seams, dull blotches, scuffs near the floor.
+    int autoDetail=1; // [personal] Generated wear: grime, waterlines, soot, blood stains, puddles.
+    float autoDetailAmount=0.6f; // [personal] Its strength (0-1.5).
+    int autoDetailDebug=0; // [personal] Paint generated wear in loud colours to check placement.
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.
     int doorLight=1; // Light from a bright room spills through a door as it opens.
