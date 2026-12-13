@@ -412,7 +412,20 @@ void I_StartTic(void)
         continue;
 #endif
 #ifdef DOOM_RENDER3D
-        if(accel&&(I_PdaOpen()||(event.type==SDL_EVENT_KEY_DOWN&&event.key.scancode==SDL_SCANCODE_P&&!event.key.repeat))){
+        /* [personal] while an "id..." cheat is being typed, P goes to the game (idspispopd, idchoppers, idmypos)
+           instead of opening the PDA */
+        static char cheatTyped[12];static int cheatLen;static uint64_t cheatLast;int cheatTyping=0;
+        if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat&&!(accel&&I_PdaOpen())){
+            int sc=event.key.scancode;uint64_t now=SDL_GetTicks();
+            if(now-cheatLast>1500)cheatLen=0;
+            cheatLast=now;
+            if(sc>=SDL_SCANCODE_A&&sc<=SDL_SCANCODE_Z){
+                if(cheatLen==(int)sizeof cheatTyped-1){memmove(cheatTyped,cheatTyped+1,(size_t)--cheatLen);}
+                cheatTyped[cheatLen++]=(char)('a'+(sc-SDL_SCANCODE_A));cheatTyped[cheatLen]=0;
+                if(sc==SDL_SCANCODE_P){char *id=strstr(cheatTyped,"id");cheatTyping=id&&id+2<cheatTyped+cheatLen;}
+            } else cheatLen=0;
+        }
+        if(accel&&!cheatTyping&&(I_PdaOpen()||(event.type==SDL_EVENT_KEY_DOWN&&event.key.scancode==SDL_SCANCODE_P&&!event.key.repeat))){
             int was=I_PdaOpen();
             if(!was)I_PdaToggle();
             else if(event.type==SDL_EVENT_KEY_DOWN&&!event.key.repeat)I_PdaKey(event.key.scancode);
@@ -480,7 +493,9 @@ void I_StartTic(void)
                 for(int i=0;i<SDL_SCANCODE_COUNT;++i)if(keys[i]==KEY_RCTRL||keys[i]=='r'){
                     post(ev_keyup,keys[i],0,0);keys[i]=0;
                 }
-                buttons=0;post(ev_mouse,0,0,0);dx=0;continue;
+                buttons=0;post(ev_mouse,0,0,0);dx=0;
+                post(event.type==SDL_EVENT_KEY_DOWN?ev_keydown:ev_keyup,'q',0,0); /* [personal] passed on too, so cheats with Q (iddqd) can be typed */
+                continue;
             }
             if(accel&&I_Render3DWheelOpen()&&event.type==SDL_EVENT_KEY_DOWN&&
                 (scan==SDL_SCANCODE_ESCAPE||scan==SDL_SCANCODE_F4||scan==SDL_SCANCODE_PAUSE))I_Render3DWheelKey(-1);
