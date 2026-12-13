@@ -469,6 +469,14 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("acid_drips","Acid drips",&s.acidDrips, // [personal]
                     "A few barrels under a low ceiling have acid dripping on them from a corroded spot above: now and then "
                     "a green drop swells, falls and splashes on the barrel's top."),
+                check("epic_barrels","Epic barrel explosions",&s.epicBarrels, // [personal]
+                    "An exploding barrel bursts first: green acid globs fly far, splatter floors, walls and ceilings and pool "
+                    "around it; then the spilled acid catches fire, a big fireball blooms, and burning patches die out into a "
+                    "scorched crust that stays. Only to look at: damage and timing are the game's own."),
+                slider("epic_barrels_amount","Epic barrels amount",&s.epicBarrelsAmount,0,2,0.1, // [personal]
+                    "How much acid and fire each barrel throws: 1 is the default.",[](const Settings &d){return d.epicBarrels!=0;}),
+                slider("epic_barrels_light","Epic barrels fire light",&s.epicBarrelsLight,0,3,0.1, // [personal]
+                    "How strongly the fire lights the room; it may be brighter than other added lights.",[](const Settings &d){return d.epicBarrels!=0;}),
                 check("ground_relief","Uneven ground",&s.groundRelief, // [personal]
                     "Ground under the open sky is no longer perfectly flat: shallow hollows and a little grain, darker in the "
                     "hollows and shaded by the sun; natural rock and dirt floors indoors a little too. Never at walls, steps, "
