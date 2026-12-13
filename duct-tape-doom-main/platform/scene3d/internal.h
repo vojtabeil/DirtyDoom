@@ -724,6 +724,8 @@ void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();
 void buildAcid(const Uniforms &camera); // [personal] acid.cpp
 void acidShutdown();
+void buildFilth(const Uniforms &camera); // [personal] bile.cpp: bile pools and trails, gore smears and drag trails
+void filthShutdown();
 // [personal] Research clutter (detail_cards.cpp builds the context, cards and
 // props both use it): per sector, how much a lab or office it is (0-1, the
 // episode's share included; 0 outdoors) and how burnt (hell, E3/E4). Cached per level.
