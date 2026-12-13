@@ -469,6 +469,16 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("acid_drips","Acid drips",&s.acidDrips, // [personal]
                     "A few barrels under a low ceiling have acid dripping on them from a corroded spot above: now and then "
                     "a green drop swells, falls and splashes on the barrel's top."),
+                check("bile_pools","Bile pools",&s.bilePools, // [personal]
+                    "Where hell has taken hold (more in later episodes, most in flesh areas): small pools of muted ochre bile "
+                    "and dark olive acid with dried crusts, thin runs oozing from walls or running to step edges, dried stains. "
+                    "Never animated or bright, never on doors, lifts, teleporters or liquids. Show generated wear paints them loud."),
+                check("gore_trails","Gore trails",&s.goreTrails, // [personal]
+                    "Drag trails from corpses toward passages and dark corners and between monster lairs, claw streaks, "
+                    "splatter at wall feet with low splashes on the walls; fresh or dried. More with corruption and monsters."),
+                slider("filth_amount","Filth amount",&s.filthAmount,0,2,0.1, // [personal]
+                    "How much bile and gore: 1 is clearly visible in E3 and E4, E1 stays nearly clean.",
+                    [](const Settings &d){return d.bilePools!=0||d.goreTrails!=0;}),
                 check("ground_relief","Uneven ground",&s.groundRelief, // [personal]
                     "Ground under the open sky is no longer perfectly flat: shallow hollows and a little grain, darker in the "
                     "hollows and shaded by the sun; natural rock and dirt floors indoors a little too. Never at walls, steps, "

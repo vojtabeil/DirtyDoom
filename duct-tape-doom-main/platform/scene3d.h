@@ -165,6 +165,9 @@ struct Settings {
     int acidSpills=1; // [personal] Acid spilled under some explosive barrels, corroded rings under others.
     float acidAmount=0.5f; // [personal] How much acid (0-1.5; 0.5 moderate).
     int acidDrips=1; // [personal] Acid dripping from a low ceiling onto a few barrels.
+    int bilePools=1; // [personal] Bile and acid pools, trails and residue stains in corrupted areas (bile.cpp).
+    int goreTrails=1; // [personal] Gore smears, drag trails, claw streaks and splatters (corruption, monsters, corpses).
+    float filthAmount=1.0f; // [personal] How much bile and gore (0-2; 1 clearly visible in E3/E4).
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
