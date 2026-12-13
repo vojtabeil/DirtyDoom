@@ -236,6 +236,12 @@ static void flatBlood(int variant,int sectorIndex,float cx,float cy,float size,f
             float u=((p.x-cx)*across.x+(p.y-cy)*across.y+w)/(2*w),v=(h-((p.x-cx)*up.x+(p.y-cy)*up.y))/size;
             return Vertex{p.x,p.y,z,(flip?1-u:u)*image.width,v*image.height,light,mode,wet,dark,wash};
         };
+        // [personal] On uneven ground the splat follows its hollows.
+        static std::vector<std::array<float,3>> relief;
+        if(!ceiling&&groundReliefSplit(sectorIndex,polygon,relief)) {
+            for(const auto &t:relief){Vertex v=vertex({t[0],t[1]});v.z+=t[2];out.push_back(v);}
+            continue;
+        }
         for(size_t n=1;n+1<polygon.size();++n)
             for(Point p:{polygon[0],polygon[n],polygon[n+1]})out.push_back(vertex(p));
     }

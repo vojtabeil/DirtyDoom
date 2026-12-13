@@ -982,6 +982,7 @@ void buildDetailCards(const Uniforms &camera) {
             for(size_t k=0;k<card.count;++k) {
                 Vertex v=staticVertices[card.first+k];
                 v.x+=card.nx*lift;v.y+=card.ny*lift;v.z+=card.nz*lift;v.light=light;
+                if(card.nz>0)v.z+=groundReliefAt(v.x,v.y,card.sector); // [personal] sits in the ground's hollows
                 out.push_back(v);
             }
             continue;
