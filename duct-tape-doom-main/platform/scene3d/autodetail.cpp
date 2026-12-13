@@ -20,6 +20,7 @@ namespace doom3d {
 namespace {
 enum { AD_PUDDLE=5,AD_GRIME=6,AD_WATERLINE=7,AD_SOOT=8,AD_BLOOD=9 };
 std::vector<AutoDetailRecord> records;
+std::vector<float> dirtCodes; // [personal] dirt field context per sector
 unsigned builtLevel=~0u;
 int builtKey=-1;
 bool builtWithCells=false;
@@ -92,10 +93,10 @@ float bloodThing(int type) {
     }
 }
 
-int settingsKey() {return settings.autoDetail?1+(int)std::lround(settings.autoDetailAmount*100)+(settings.autoDetailMarks?1000+1000*(int)std::lround(settings.autoDetailMarksAmount*100):0):0;}
+int settingsKey() {return settings.autoDetail?1+(int)std::lround(settings.autoDetailAmount*100)+(settings.autoDetailMarks?1000+1000*(int)std::lround(settings.autoDetailMarksAmount*100):0)+300000*(int)std::lround(settings.dirtAmount*20):0;}
 
 void build(bool cellsReady) {
-    records.clear();
+    records.clear();dirtCodes.clear();
     if(!settings.autoDetail||numsectors<=0)return;
     float amount=std::clamp(settings.autoDetailAmount,0.0f,1.5f);
     int lump=mapLump();
@@ -175,6 +176,7 @@ void build(bool cellsReady) {
         }
     }
     if(settings.autoDetailMarks)autoDetailWallMarks(seed,lump,amount,settings.autoDetailMarksAmount,records);
+    autoDetailDirt(seed,lump,std::clamp(settings.dirtAmount,0.0f,2.0f)*std::min(amount/0.6f,1.5f),dirtCodes,records);
     fprintf(stderr,"3D autodetail: map hash %08x, %zu records.\n",seed,records.size());
 }
 } // namespace
@@ -188,5 +190,9 @@ const std::vector<AutoDetailRecord> &autoDetailRecords() {
     }
     return records;
 }
-void autoDetailShutdown() {records.clear();builtLevel=~0u;builtKey=-1;builtWithCells=false;}
+float autoDetailDirtCode(int sector) {
+    if(!settings.autoDetail||sector<0||(size_t)sector>=dirtCodes.size())return 0;
+    return dirtCodes[sector];
+}
+void autoDetailShutdown() {dirtCodes.clear();records.clear();builtLevel=~0u;builtKey=-1;builtWithCells=false;}
 } // namespace doom3d
