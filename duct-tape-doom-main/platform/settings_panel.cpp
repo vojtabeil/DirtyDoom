@@ -519,6 +519,15 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "How far the flesh spreads; 1 is clearly visible in the third and fourth episodes.",[](const Settings &d){return d.fleshLayer!=0;}),
                 check("flesh_pulse","Flesh pulse",&s.fleshPulse,
                     "Heavily corrupted flesh breathes: a very slow, subtle brightness pulse.",[](const Settings &d){return d.fleshLayer!=0;}),
+                check("flesh_props","Flesh props",&s.fleshProps, // [personal]
+                    "Where hell has taken hold (E3, E4, hellish parts of E2) lumpy flesh masses grow in corners and along wall "
+                    "feet, some swallowing pipes or bones, sacs and wrapped cocoons hang from the ceiling, membranes stretch "
+                    "across upper corners, pustules and viscera lie on the floor. The same every time; only to look at, never "
+                    "at doors, switches, items or narrow passages. The wear debug option paints them in loud colours."),
+                slider("flesh_props_amount","Flesh props amount",&s.fleshPropsAmount,0,2,0.1, // [personal]
+                    "How much flesh there is; 1 is clearly visible in the later episodes.",[](const Settings &d){return d.fleshProps!=0;}),
+                check("flesh_pulse_props","Breathing flesh",&s.fleshPulseProps, // [personal]
+                    "The large flesh masses and sacs swell and flush slowly, as if breathing.",[](const Settings &d){return d.fleshProps!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},
