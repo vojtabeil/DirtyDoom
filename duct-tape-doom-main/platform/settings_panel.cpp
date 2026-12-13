@@ -444,7 +444,9 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
                     "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue; wall marks: "
                     "scrapes orange to yellow, pink, lavender and pale cyan by shape, claws sky blue (burned navy), scuffs lime, bullet "
-                    "pocks white, cracks green (glowing pink), rust teal, smears crimson, tally marks blue, chipped paint mint, dents pink.",
+                    "pocks white, cracks green (glowing pink), rust teal, smears crimson, tally marks blue, chipped paint mint, dents pink; "
+                    "flesh layer: tissue crimson, panels taken over maroon, veins orange, tendons white, ooze sky blue, blisters "
+                    "yellow, carpet violet, fringe rose, sinew cream, stains brown, membranes indigo, char grey, ember cracks orange-red.",
                     [](const Settings &d){return d.autoDetail!=0;}),
                 check("corruption_debug","Show corruption gradient (debug)",&s.corruptionDebug, // [personal]
                     "With generated wear debug on: paint every floor by how far hell has eaten into it (green clean, yellow half, red "
@@ -498,6 +500,15 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "wrap round pipes and ducts, spill from vents and hang from the ceiling, with bulbous nodes."),
                 slider("organic_growth_amount","Organic growth amount",&s.organicGrowthAmount,0,2,0.1,
                     "How much organic growth there is.",[](const Settings &d){return d.organicGrowth!=0;}),
+                check("flesh_layer","Flesh layer",&s.fleshLayer, // [personal]
+                    "Where hell has eaten into the map (later episodes, hellish rooms) its flesh overgrows walls, floors and ceilings: "
+                    "veins and tendons spread from corners and seams, oozing patches drip down the walls, blisters swell, a flesh "
+                    "carpet creeps across the floor and membranes darken the ceilings. Stone and fire hell chars and cracks instead. "
+                    "Never on glowing texels, doors, switches, signs or liquids; the same every time. Needs generated wear."),
+                slider("flesh_amount","Flesh amount",&s.fleshAmount,0,2,0.1,
+                    "How far the flesh spreads; 1 is clearly visible in the third and fourth episodes.",[](const Settings &d){return d.fleshLayer!=0;}),
+                check("flesh_pulse","Flesh pulse",&s.fleshPulse,
+                    "Heavily corrupted flesh breathes: a very slow, subtle brightness pulse.",[](const Settings &d){return d.fleshLayer!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},
