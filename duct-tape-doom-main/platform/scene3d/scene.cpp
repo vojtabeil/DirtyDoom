@@ -99,7 +99,7 @@ static void renderViewPlace(player_t &player) {
     P_TeleportMove(mo,(fixed_t)(atof(myargv[view+1])*FRACUNIT),(fixed_t)(atof(myargv[view+2])*FRACUNIT));
     mo->z=mo->floorz;mo->angle=(angle_t)(int64_t)(atof(myargv[view+3])/360.0*4294967296.0);
     player.viewz=mo->z+player.viewheight;
-    if(view+4<myargc&&myargv[view+4][0]!='-')pitch=std::clamp((float)atof(myargv[view+4])*(float)doomPi/180,-1.2f,1.2f);
+    if(view+4<myargc&&(myargv[view+4][0]!='-'||(myargv[view+4][1]>='0'&&myargv[view+4][1]<='9'))) /* [personal] negative pitch */pitch=std::clamp((float)atof(myargv[view+4])*(float)doomPi/180,-1.2f,1.2f);
 }
 // Advance visual interpolation in simulation time, while rendering every frame.
 // Keep the previous/current snapshots for the entire slowed world tick.
