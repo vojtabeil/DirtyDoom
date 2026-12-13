@@ -232,6 +232,9 @@ struct Settings {
     float fluidShadeRed=2,fluidShadeGreen=2,fluidShadeBlue=2;
     // Sound, though graphics.cfg keeps it: the mixer is told in applySettings.
     int musicDevice=0; // What plays the music: 0 SoundFont, 1 OPL FM, 2 the Mac's own synthesizer.
+    int musicMode=0; // [personal] 0 original music; 1-3 dynamic music from DOOM (2016) / Eternal / The Dark Ages installs.
+    float dynamicMusicVolume=1; // [personal] Dynamic music loudness (0.25-2).
+    float dynamicMusicSensitivity=1; // [personal] How readily fights raise the music's intensity (0.25-2).
     int sfxResampling=0; // Effects between their samples: 0 held (original sizzle), 1 cubic, 2 windowed sinc.
     float sfxTreble=1; // Made-up treble above the samples' own band, past Original playback (0-2).
     int roomAcoustics=1; // Echoes and a reverb tail measured from the room around the player.

@@ -124,6 +124,17 @@ target_compile_features(doom_mod_archive PUBLIC cxx_std_17)
 target_compile_definitions(doom_mod_archive PRIVATE STB_VORBIS_NO_STDIO)
 target_link_libraries(doom_mod_archive PUBLIC doom_zip)
 target_sources(doom_core PRIVATE linuxdoom-1.10/w_pk3.c)
+# [personal] Dynamic music from the newer DOOM games (docs/dynamic-music.md):
+# the director reads game state from s_sound.c, the player decodes on its own thread.
+target_sources(doom_core PRIVATE platform/audio/dynmusic/dm_director.c platform/audio/dynmusic/dm_util.cpp
+    platform/audio/dynmusic/dm_bank.cpp platform/audio/dynmusic/dm_assets.cpp platform/audio/dynmusic/dm_decode.cpp
+    platform/audio/dynmusic/dm_wwvorbis.cpp platform/audio/dynmusic/dm_engine.cpp platform/audio/dynmusic/dm_player.cpp)
+target_link_libraries(doom_core PUBLIC doom_mod_archive)
+add_executable(doom-dynmusic-probe EXCLUDE_FROM_ALL tests/dynmusic_probe.cpp platform/audio/dynmusic/dm_util.cpp
+    platform/audio/dynmusic/dm_bank.cpp platform/audio/dynmusic/dm_assets.cpp platform/audio/dynmusic/dm_decode.cpp
+    platform/audio/dynmusic/dm_wwvorbis.cpp platform/audio/dynmusic/dm_engine.cpp platform/audio/dynmusic/dm_player.cpp)
+target_compile_features(doom-dynmusic-probe PRIVATE cxx_std_17)
+target_link_libraries(doom-dynmusic-probe PRIVATE doom_mod_archive)
 target_link_libraries(doom_core PUBLIC doom_zip)
 target_include_directories(doom_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/linuxdoom-1.10")
 target_link_libraries(doom_core PUBLIC doom_options doom_engine)

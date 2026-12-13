@@ -1,4 +1,5 @@
 #include "g_mapinfo.h"
+#include "../platform/audio/dynmusic/dynmusic.h"
 // Emacs style mode select   -*- C++ -*- 
 //-----------------------------------------------------------------------------
 //
@@ -258,6 +259,8 @@ void S_Start(void)
   
   {const mapinfo_t *info=G_MapInfo(gameepisode,gamemap);
    if(!info||!info->music[0]||!S_StartMapMusic(info->music))S_ChangeMusic(mnum, true);}
+  /* [personal] dynamic music (music_mode): the original keeps playing under it as the fallback */
+  DynDirector_LevelStart();
   
   nextcleanup = 15;
 }	
@@ -551,6 +554,7 @@ void S_PauseSound(void)
     {
 	I_PauseSong(mus_playing->handle);
 	mus_paused = true;
+	DynMusic_SetPaused(1);
     }
 }
 
@@ -560,6 +564,7 @@ void S_ResumeSound(void)
     {
 	I_ResumeSong(mus_playing->handle);
 	mus_paused = false;
+	DynMusic_SetPaused(0);
     }
 }
 
@@ -578,6 +583,7 @@ void S_UpdateSounds(void* listener_p)
     channel_t*	c;
     
     mobj_t*	listener = (mobj_t*)listener_p;
+    DynDirector_Update(); /* [personal] reads game state only */
 
 
     

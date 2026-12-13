@@ -10,6 +10,7 @@ extern "C" {
 #include <string>
 #include "settings_panel.h"
 #include "game_profile.h"
+#include "audio/dynmusic/dynmusic.h"
 
 namespace doom3d {
 bool validPeekBinding(int code) {
@@ -73,6 +74,21 @@ bool hasFlashlight(const Settings&) {return Game_HasEffect(GAME_EFFECT_FLASHLIGH
 bool hasFalloff(const Settings&) {return Game_HasEffect(GAME_EFFECT_NATURAL_FALLOFF)!=0;}
 bool hasFreeAim(const Settings &s) {return s.look&&Game_HasEffect(GAME_EFFECT_FREE_AIM)!=0;}
 bool hasAuthored(const Settings&) {return Game_HasEffect(GAME_EFFECT_AUTHORED_EPISODES)!=0;}
+// [personal] music_mode labels say what was found in the Steam libraries.
+std::vector<const char*> musicModeItems() {
+    static std::string labels[4];
+    static const char *names[4]={"Original","Dynamic: DOOM (2016)","Dynamic: DOOM Eternal","Dynamic: The Dark Ages"};
+    std::vector<const char*> items;
+    for(int i=0;i<4;++i) {
+        labels[i]=names[i];
+        int status=i?DynMusic_GameStatus(i):DYNMUSIC_READY;
+        if(status==DYNMUSIC_MISSING)labels[i]+=" (not installed)";
+        else if(status==DYNMUSIC_UNSUPPORTED)labels[i]+=" (unsupported, plays original)";
+        items.push_back(labels[i].c_str());
+    }
+    return items;
+}
+bool dynamicMusic(const Settings &s) {return s.musicMode!=0;}
 }
 
 void fitGame(Settings &s) {
@@ -535,7 +551,16 @@ std::vector<OptionTab> optionTabs(Settings &s) {
 #endif
                     "SoundFont plays sampled General MIDI instruments, close to the Roland Sound Canvas the music was written on. "
                     "OPL is the FM synthesis of DOS sound cards, with DOOM's own instrument set. "
-                    "A .sf2 bank put in the soundfonts folder beside doom.cfg replaces the bundled one.")}},
+                    "A .sf2 bank put in the soundfonts folder beside doom.cfg replaces the bundled one."),
+                choice("music_mode","Music mode",&s.musicMode,musicModeItems(),{0,1,2,3},
+                    "Dynamic plays a newer DOOM's adaptive soundtrack from your own Steam install: calm exploring, rising as monsters hunt you, "
+                    "boss music for bosses. Live; intermissions and missing games play the original. The Dark Ages (Opus) is unsupported."),
+                slider("dynamic_music_volume","Dynamic music volume",&s.dynamicMusicVolume,0.25,2,0.25,
+                    "How loud the dynamic music is next to the effects; the game's music volume applies on top.",dynamicMusic,
+                    {"25%","50%","75%","100%","125%","150%","175%","200%"}),
+                slider("dynamic_music_sensitivity","Intensity sensitivity",&s.dynamicMusicSensitivity,0.25,2,0.25,
+                    "How readily hunting monsters, damage and kills raise the music's intensity. Lower keeps it calm longer.",dynamicMusic,
+                    {"25%","50%","75%","100%","125%","150%","175%","200%"})}},
             {"Effects",{
                 choice("sfx_resampling","Sample playback",&s.sfxResampling,{"Original","Smooth","Clean"},{0,1,2},
                     "DOOM's effects are 11 kHz samples. Original holds each sample, raw and gritty, with a bright sizzle on top. "

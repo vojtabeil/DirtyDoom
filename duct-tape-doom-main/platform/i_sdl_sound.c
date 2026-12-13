@@ -37,6 +37,7 @@
 #include "i_system.h"
 #include "../assets/toasty/voice.h"
 #include "../assets/arena/voices.h"
+#include "audio/dynmusic/dynmusic.h"
 #include <SDL3/SDL.h>
 
 #define OUTPUT_RATE 44100
@@ -253,7 +254,13 @@ static void audio(void *userdata, SDL_AudioStream *output, int additional, int t
             /* The space beyond is only heard through its opening. */
             Reverb_Process(beyond_reverb, send_beyond, buffer, count, reverb_amount * sqrtf(coupling));
         }
-        MixerMusic_Render(buffer, count);
+        {
+            /* [personal] the original music in its own buffer, so dynamic music can fade against it */
+            float music[512 * 2];
+            memset(music, 0, (size_t)count * 2 * sizeof(float));
+            MixerMusic_Render(music, count);
+            DynMusic_Render(buffer, music, count);
+        }
         /* A peak limiter: drops at once to keep the mix under LIMIT, recovers
            slowly, so a burst of shots ducks the mix instead of crackling. */
         float release = 1 - expf(-1.0f / (LIMIT_RELEASE_SECONDS * OUTPUT_RATE));
@@ -330,6 +337,7 @@ void I_InitSound(void)
     SDL_ResumeAudioStreamDevice(stream);
     Game_TraceShots(shot_traced);
     fprintf(stderr, "SDL sound output ready.\n");
+    DynMusic_Init(OUTPUT_RATE);
 }
 void I_ShutdownSound(void)
 {
@@ -340,6 +348,8 @@ void I_ShutdownSound(void)
 #endif
     I_LevelEnding();
     Game_TraceShots(NULL);
+    if (stream) SDL_PauseAudioStreamDevice(stream);
+    DynMusic_Shutdown();
     SDL_DestroyAudioStream(stream); stream = NULL;
     memset(channels,0,sizeof(channels));S_WeaponSound=NULL;ModSounds_Clear();
     SDL_QuitSubSystem(SDL_INIT_AUDIO);
