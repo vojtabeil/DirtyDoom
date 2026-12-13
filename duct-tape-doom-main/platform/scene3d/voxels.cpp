@@ -63,6 +63,7 @@ bool prepareVoxelScan(int sprite,int frame,float angle) {
  return false;
 }
 std::vector<Vertex> voxelMesh(int key) {
+ if(detailPropKey(key))return detailPropMesh(key); // [personal] detail props
  for(const auto &e:voxelEntries)if(e.second.key==key&&e.second.model){
   std::vector<Vertex> result;
   for(const auto &f:e.second.model->faces){

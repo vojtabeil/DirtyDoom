@@ -411,6 +411,13 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
                     "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue.",
                     [](const Settings &d){return d.autoDetail!=0;}),
+                check("detail_props","Detail props",&s.detailProps, // [personal]
+                    "Small voxel objects generated from the map, the same every time: rubble and broken concrete at the foot of "
+                    "walls and in corners, bones and skulls in hell, candles by altars and pentagrams, bolts, cans and cable by "
+                    "computers, flesh by gore, stalagmite stumps in caves. Only to look at: they never block or hide anything. "
+                    "Show generated wear (debug) paints them in loud colours."),
+                slider("detail_props_amount","Detail props amount",&s.detailPropsAmount,0,3,0.1,
+                    "How many detail props there are; 1 is subtle.",[](const Settings &d){return d.detailProps!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},

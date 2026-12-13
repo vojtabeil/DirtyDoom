@@ -753,6 +753,7 @@ void geometry(const Uniforms &camera,float fraction) {
     }
     for(const auto &item:lightingJobs)
         addThing(item.thing,item.sector,camera,fraction,beam,casters,item.mirrored?&mirror:nullptr,item);
+    detailPropsDraw(camera); // [personal] detail props
     timing(7);profileAdd(profile.frame.spritesMs,spritesStart);
     std::sort(casters.begin(),casters.end(),[](const Caster &a,const Caster &b){return a.distance<b.distance;});
     for(size_t n=0;n<std::min(size_t(6),casters.size());++n) {

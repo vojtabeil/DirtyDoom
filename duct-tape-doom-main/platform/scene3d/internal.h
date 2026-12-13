@@ -686,6 +686,13 @@ void wearShutdown();
 struct AutoDetailRecord { int sector; std::array<float,4> a,b; };
 const std::vector<AutoDetailRecord> &autoDetailRecords();
 void autoDetailShutdown();
+// [personal] Detail props (detail_props.cpp): small static voxel objects placed
+// from the map; their instances join voxelDraws each frame, their meshes are
+// served to the voxel uploader by key.
+void detailPropsDraw(const Uniforms &camera);
+bool detailPropKey(int key);
+std::vector<Vertex> detailPropMesh(int key);
+void detailPropsShutdown();
 
 // exposure.cpp
 void exposureShutdown();
