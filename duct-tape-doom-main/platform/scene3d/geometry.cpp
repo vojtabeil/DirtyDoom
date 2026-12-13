@@ -769,6 +769,7 @@ void geometry(const Uniforms &camera,float fraction) {
     timing(8);buildBlood(camera);
     buildDetailCards(camera); // [personal]
     buildAcid(camera); // [personal]
+    buildSafetyMarkings(camera); // [personal]
     buildCorruptionDebug(camera); // [personal]
     buildFilth(camera); // [personal] bile.cpp
     buildInfrastructure(camera); // [personal] after buildSolidMapMesh: craters hide chunks instead of clipping them

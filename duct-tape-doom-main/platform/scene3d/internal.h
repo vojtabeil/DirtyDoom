@@ -729,6 +729,9 @@ void groundReliefShutdown();
 void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();
 void buildAcid(const Uniforms &camera); // [personal] acid.cpp
+// [personal] safety_markings.cpp: step tape, drop hazard bands and fall warning signs in clean tech areas.
+void buildSafetyMarkings(const Uniforms &camera);
+void safetyMarkingsShutdown();
 void acidShutdown();
 void buildFilth(const Uniforms &camera); // [personal] bile.cpp: bile pools and trails, gore smears and drag trails
 void filthShutdown();
