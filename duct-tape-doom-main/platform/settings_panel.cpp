@@ -444,7 +444,9 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
                     "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue; wall marks: "
                     "scrapes orange to yellow, pink, lavender and pale cyan by shape, claws sky blue (burned navy), scuffs lime, bullet "
-                    "pocks white, cracks green (glowing pink), rust teal, smears crimson, tally marks blue, chipped paint mint, dents pink.",
+                    "pocks white, cracks green (glowing pink), rust teal, smears crimson, tally marks blue, chipped paint mint, dents pink; "
+                    "flesh layer: tissue crimson, panels taken over maroon, veins orange, tendons white, ooze sky blue, blisters "
+                    "yellow, carpet violet, fringe rose, sinew cream, stains brown, membranes indigo, char grey, ember cracks orange-red.",
                     [](const Settings &d){return d.autoDetail!=0;}),
                 check("detail_props","Detail props",&s.detailProps, // [personal]
                     "Small voxel objects generated from the map, the same every time: rubble and broken concrete at the foot of "
