@@ -274,6 +274,8 @@ struct Builder {
     // variant: the mark's shape and flags (world/wear.glsl), at most 255.
     bool place(int kind,Span &s,float x0,float z0,int w,int h,uint32_t own,float amount,bool fromTop=false,int variant=0) {
         if(counts[kind]>=caps[kind]||s.texture<0||s.marks>=3)return false;
+        // Records the shader can trust: a small box of whole texels on the wall.
+        if(w<1||h<1||w>96||h>96||variant<0||variant>255||!std::isfinite(x0)||!std::isfinite(z0))return false;
         if(sectorMarks[s.sector]>=sectorCap[s.sector])return false;
         x0=std::floor(x0);z0=std::floor(z0);
         if(x0<s.keepA||x0+w>s.len-s.keepB)return false;

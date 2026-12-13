@@ -370,7 +370,8 @@ void markDent(ivec2 q,int w,int h,uint s,uint v,float amount) {
 void wallMark(uint kind,ivec2 texel,vec4 a,vec4 b) {
     ivec2 q=texel-ivec2(int(a.z),int(a.w));
     int w=int(b.x),h=int(b.y);
-    if(q.x<0||q.y<0||q.x>=w||q.y>=h) return;
+    // Every shape stays inside its record's box (and boxes stay small).
+    if(w<1||h<1||w>96||h>96||q.x<0||q.y<0||q.x>=w||q.y>=h) return;
     uint raw=uint(b.z),s=raw&0xffffu,v=raw>>16,mixed=s*0x9e3779b9u+kind;
     if(kind==10u) markScrape(q,w,h,mixed,v,b.w);
     else if(kind==11u) markClaw(q,w,h,mixed,v,b.w);
