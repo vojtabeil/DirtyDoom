@@ -33,6 +33,8 @@ void DynMusic_LevelStart(int episode, int map, int commercial);
 void DynMusic_LevelEnd(void);
 /* [personal] The title screen / attract loop is showing: DOOM Eternal's main menu music (state menu_original) in the Eternal modes. */
 void DynMusic_MenuStart(void);
+/* [personal] The end-of-level (intermission) screen: DOOM Eternal's end_of_level music in the Eternal modes. */
+void DynMusic_IntermissionStart(void);
 /* Director output: target tier and the reason, for the debug log. */
 void DynMusic_SetTier(int tier, const char *reason);
 void DynMusic_SetPaused(int paused);

@@ -487,7 +487,7 @@ void I_StartTic(void)
 #endif
  #ifdef DOOM_RENDER3D
             if(accel&&gamestate==GS_LEVEL&&!menuactive&&!paused&&P_TinyActive()&&(scan==SDL_SCANCODE_SPACE||scan==SDL_SCANCODE_C)){P_TinyKey(scan==SDL_SCANCODE_SPACE?' ':'c',event.type==SDL_EVENT_KEY_DOWN);continue;}
-            if(accel&&I_Render3DPeekKey(scan,event.type==SDL_EVENT_KEY_DOWN))continue;
+            if(accel)I_Render3DPeekKey(scan,event.type==SDL_EVENT_KEY_DOWN); /* [personal] passed on too, so cheats with C/Z (idclev, idchoppers) can be typed */
  #endif
             if (scan == SDL_SCANCODE_F11)
             {

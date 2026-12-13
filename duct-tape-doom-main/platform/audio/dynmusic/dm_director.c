@@ -25,7 +25,7 @@
 
 extern int snd_MusicVolume;
 
-static int in_menu; /* [personal] title screen / attract demos */
+static int in_menu, in_inter; /* [personal] title screen / attract demos; end-of-level screen */
 static int in_level, last_tic = -1, tier, candidate, candidate_tics, tier_tic, below_tics;
 static int prev_health, prev_kills, prev_secrets, secret_calm;
 static float heat, threat;
@@ -176,8 +176,11 @@ void DynDirector_Update(void) {
     if (!in_level) {
         /* [personal] main menu: the title screen and its demo loop */
         int menu = gamestate == GS_DEMOSCREEN || (demoplayback && !singledemo);
+        int inter = gamestate == GS_INTERMISSION && !menu;
         if (menu && !in_menu) { in_menu = 1; DynMusic_MenuStart(); }
         else if (!menu && gamestate != GS_LEVEL) in_menu = 0;
+        if (inter && !in_inter) { in_inter = 1; DynMusic_IntermissionStart(); }
+        else if (!inter) in_inter = 0;
         return;
     }
     if (gamestate != GS_LEVEL || gameaction == ga_completed || gameaction == ga_victory || gameaction == ga_worlddone) {

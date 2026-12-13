@@ -172,8 +172,9 @@ std::vector<LevelEntry> buildLevels(const GameMusic &gm) {
     return out;
 }
 
-/* [personal] DOOM Eternal's main menu music, pinned to its original version (state menu_original). */
-bool buildMenu(const GameMusic &gm, LevelEntry &e) {
+/* [personal] A fixed piece of DOOM Eternal's music under the root switch: the main menu (state menu_original)
+   or the end-of-level screen. want == nullptr takes the first state found. */
+bool buildFixed(const GameMusic &gm, const char *level, const char *want, LevelEntry &e) {
     const MusicGraph &g = gm.graph;
     uint32_t rootGroup = wwiseHash("music_ghost_switch"), stateGroup = wwiseHash("music_ghost_states");
     NodeId root = 0;
@@ -184,21 +185,27 @@ bool buildMenu(const GameMusic &gm, LevelEntry &e) {
             most = s.second.paths.size();
         }
     if (!root) return false;
-    uint32_t v = wwiseHash("menu_music");
+    uint32_t v = wwiseHash(level);
     NodeId node = 0;
     for (auto &p : g.sw(root)->paths) if (!p.first.empty() && p.first[0] == v) { node = p.second; break; }
-    const SwitchNode *ls = g.sw(node);
-    if (!ls || ls->args.empty() || ls->paths.empty()) return false;
+    if (!node) return false;
     e = LevelEntry();
-    e.key = "menu_music";
+    e.key = level;
     e.root = root;
     e.path = {{rootGroup, v}};
+    const SwitchNode *ls = g.sw(node);
+    if (!ls || ls->args.empty() || ls->paths.empty()) { /* plays without a state switch */
+        e.defaults = subtreeDefaults(g, node, {rootGroup});
+        for (int t = 0; t < 4; ++t) e.tierName[t] = "(no states)";
+        e.distinct = 1;
+        return true;
+    }
     e.stateGroup = ls->args[0].group;
     e.defaults = subtreeDefaults(g, node, {rootGroup, e.stateGroup});
-    uint32_t want = wwiseHash("menu_original"), pick = 0;
-    for (auto &p : ls->paths) if (!p.first.empty() && p.first[0] == want) pick = want;
-    const char *name = "menu_original";
-    if (!pick) { for (auto &p : ls->paths) if (!p.first.empty() && p.first[0]) { pick = p.first[0]; break; } name = "menu (menu_original not found)"; }
+    uint32_t pick = 0;
+    const char *name = want ? want : "first state";
+    if (want) { uint32_t h = wwiseHash(want); for (auto &p : ls->paths) if (!p.first.empty() && p.first[0] == h) pick = h; }
+    if (!pick) { for (auto &p : ls->paths) if (!p.first.empty() && p.first[0]) { pick = p.first[0]; break; } if (want) name = "first state (wanted one not found)"; }
     for (int t = 0; t < 4; ++t) { e.tierValue[t] = pick; e.tierName[t] = name; }
     e.distinct = 1;
     return pick != 0;
@@ -272,8 +279,9 @@ private:
     // [personal] Which game plays: the mode itself, or for the combined mode DOOM (2016) in E1-E2 (UAC tech) and Eternal in E3-E4 (hell).
     int gameFor() const { return mode_ == DYNMUSIC_2016_ETERNAL ? (!commercial_ && episode_ >= 3 ? GAME_ETERNAL : GAME_DOOM2016) : mode_; }
     // [personal] title screen / attract loop: DOOM Eternal's menu music in the Eternal modes
-    bool menu_ = false, hasMenu_ = false;
-    LevelEntry menuEntry_;
+    int fixed_ = 0; /* 1 main menu, 2 end-of-level screen */
+    bool hasFixed_[3] = {};
+    LevelEntry fixedEntry_[3];
     bool wantsMenu() const { return mode_ == DYNMUSIC_ETERNAL || mode_ == DYNMUSIC_2016_ETERNAL; }
     const LevelEntry *level_ = nullptr;
     int tier_ = -1, requestedTier_ = 0;
@@ -316,7 +324,7 @@ void Worker::ensureGame(int gm) {
     decoder_.reset();
     levels_.clear();
     level_ = nullptr;
-    hasMenu_ = false;
+    hasFixed_[1] = hasFixed_[2] = false;
     if (gm == GAME_NONE) return;
     scan();
     if (g_status[gm] == DYNMUSIC_UNSUPPORTED) { log("%s cannot be played by this build; original music stays", gameTitle(gm)); return; }
@@ -344,8 +352,10 @@ void Worker::ensureGame(int gm) {
     if (g_debug)
         for (auto &l : levels_) log("  %s: %s / %s / %s / %s%s", l.key.c_str(), l.tierName[0], l.tierName[1], l.tierName[2], l.tierName[3], l.startEvent ? (l.tierEvent[2] ? " (events)" : " (states)") : "");
     if (gm == GAME_ETERNAL) {
-        hasMenu_ = buildMenu(*loaded, menuEntry_);
-        log("DOOM Eternal menu music: %s", hasMenu_ ? menuEntry_.tierName[0] : "not found");
+        hasFixed_[1] = buildFixed(*loaded, "menu_music", "menu_original", fixedEntry_[1]);
+        hasFixed_[2] = buildFixed(*loaded, "end_of_level", nullptr, fixedEntry_[2]);
+        log("DOOM Eternal menu music: %s; end-of-level music: %s", hasFixed_[1] ? fixedEntry_[1].tierName[0] : "not found",
+            hasFixed_[2] ? fixedEntry_[2].tierName[0] : "not found");
     }
     bool useCache = getenv("DOOMMUSIC_NO_CACHE") == nullptr;
     game_ = std::shared_ptr<GameMusic>(std::move(loaded));
@@ -371,12 +381,13 @@ void Worker::startLevel() {
 }
 
 void Worker::startMenu() {
-    if (!game_ || !menu_) return;
-    if (!hasMenu_) { log("MENU: DOOM Eternal menu music not found; original music stays"); return; }
-    level_ = &menuEntry_;
+    if (!game_ || !fixed_) return;
+    const char *where = fixed_ == 1 ? "MENU" : "END OF LEVEL";
+    if (!hasFixed_[fixed_]) { log("%s: DOOM Eternal music not found; original music stays", where); return; }
+    level_ = &fixedEntry_[fixed_];
     requestedTier_ = 0;
-    beginEntry(0x3E7u);
-    log("MENU: %s '%s', state %s", gameTitle(game_->game), level_->key.c_str(), level_->tierName[0]);
+    beginEntry(0x3E7u + fixed_);
+    log("%s: %s '%s', state %s", where, gameTitle(game_->game), level_->key.c_str(), level_->tierName[0]);
 }
 
 void Worker::beginEntry(uint64_t seed) {
@@ -424,7 +435,7 @@ void Worker::logSummary() {
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - levelStartTime_).count();
     char where[16];
     if (commercial_) snprintf(where, sizeof where, "MAP%02d", map_); else snprintf(where, sizeof where, "E%dM%d", episode_, map_);
-    if (menu_) snprintf(where, sizeof where, "MENU");
+    if (fixed_) snprintf(where, sizeof where, fixed_ == 1 ? "MENU" : "END");
     log("summary %s: mode=%s level=%s levels=%zu tier changes=%d (up %d, down %d) max tier=%d segments=%d media errors=%d underruns=%d "
         "media opened=%d (cache %d, failed %d) %.0fs",
         where, gameTitle(game_->game), level_->key.c_str(), levels_.size(), changesUp_ + changesDown_, changesUp_, changesDown_, maxTier_,
@@ -446,21 +457,21 @@ void Worker::handle(const Command &c) {
         if (mode == mode_) break;
         if (level_) endLevel(true);
         mode_ = mode;
-        if (menu_) { ensureGame(wantsMenu() ? GAME_ETERNAL : GAME_NONE); if (game_) startMenu(); break; }
+        if (fixed_) { ensureGame(wantsMenu() ? GAME_ETERNAL : GAME_NONE); if (game_) startMenu(); break; }
         ensureGame(gameFor());
         if (inLevel_ && game_) startLevel();
         break;
     }
     case Command::MENU_START:
-        if (menu_ && level_ == &menuEntry_ && engine_) break; /* already playing: keep it going across the attract loop */
+        if (fixed_ == c.a && level_ == &fixedEntry_[c.a] && engine_) break; /* already playing: keep it going across the attract loop */
         if (level_) endLevel(true);
         inLevel_ = false;
-        menu_ = true;
+        fixed_ = c.a == 2 ? 2 : 1;
         if (wantsMenu()) { ensureGame(GAME_ETERNAL); startMenu(); }
         break;
     case Command::LEVEL_START:
         if (level_) endLevel(true);
-        menu_ = false;
+        fixed_ = 0;
         inLevel_ = true;
         episode_ = c.a;
         map_ = c.b;
@@ -470,7 +481,7 @@ void Worker::handle(const Command &c) {
         break;
     case Command::LEVEL_END:
         if (level_) endLevel(true);
-        menu_ = false;
+        fixed_ = 0;
         inLevel_ = false;
         break;
     case Command::TIER:
@@ -617,7 +628,10 @@ void DynMusic_LevelStart(int episode, int map, int commercial) {
     if (g_worker) g_worker->post({Command::LEVEL_START, episode, map, commercial});
 }
 void DynMusic_MenuStart(void) {
-    if (g_worker) g_worker->post({Command::MENU_START});
+    if (g_worker) g_worker->post({Command::MENU_START, 1});
+}
+void DynMusic_IntermissionStart(void) {
+    if (g_worker) g_worker->post({Command::MENU_START, 2});
 }
 void DynMusic_LevelEnd(void) {
     g_active = false;
