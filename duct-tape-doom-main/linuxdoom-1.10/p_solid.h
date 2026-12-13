@@ -26,6 +26,15 @@ int SV_Sight(mobj_t *a,mobj_t *b);
 int SV_SaveSize(void);
 int SV_Save(unsigned char *data);
 void SV_Load(const unsigned char *data,int length);
+/* [personal] Procedural corner demolition. point = surface point + outward normal.
+   A shallow static carve capped at depth along the inward normal; returns 0 rejected,
+   1 carved, 2 accepted but an identical cut was already present (loaded save). */
+int SV_Carve(const float point[6],float radius,float depth,float stretch);
+/* Distance into the original (undamaged) map solid, negative in air. */
+float SV_SolidDepth(float x,float y,float z);
+int SV_CarveCount(void);
+extern int p_autodemolish,p_autodemolish_amount;
+void P_AutoDemolish(void);
 #ifdef __cplusplus
 }
 #endif

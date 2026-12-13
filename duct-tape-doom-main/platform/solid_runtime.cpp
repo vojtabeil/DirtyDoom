@@ -32,6 +32,17 @@ static mobj_t *actorMissile=nullptr;
 static int actorImpactTic=-1,actorImpactResult=0;
 static float pendingPoint[6];
 static int pendingOwner;
+// [personal] Procedural corner demolition (p_demolish.c): the chips carved on the
+// first tic of a level. Kept so impact() can treat a hit on a chip like a hit on
+// undamaged surface (scar only, never a breach). After a save is loaded the chips
+// are carved again on the first tic: blast() ignores an identical brush, so a save
+// that already holds them is unchanged and an older save gets them added.
+struct DemolitionChip {lab::Vec origin,inward;float radius,depth,stretch;};
+static std::vector<DemolitionChip> demolitionChips;
+static bool applyChip(const DemolitionChip& c){
+ lab::Vec center=c.origin+c.inward*std::min(c.depth*.5f,c.radius*.4f);
+ return mapWorld.blast(center,c.radius,-1,0,0,c.origin,c.inward,c.depth,64.f,c.stretch);
+}
 static float unit(fixed_t x){return x/(float)FRACUNIT;}
 static bool sectorMoves(int s,int plane){
  auto& sector=sectors[s];
@@ -96,7 +107,7 @@ int SV_Active(){
  if(SV_MapMode()){
   if(!numsectors||!sectors)return 0;
   if(serial!=r_levelserial){
-   mapWorld.reset(readMapSource());mapHeights.clear();directImpact=nullptr;actorMissile=nullptr;
+   mapWorld.reset(readMapSource());mapHeights.clear();directImpact=nullptr;actorMissile=nullptr;demolitionChips.clear();
    for(int i=0;i<numsectors;++i)mapHeights.push_back({sectors[i].floorheight,sectors[i].ceilingheight});
    serial=r_levelserial;
   }
@@ -261,6 +272,10 @@ static void tickCollapses(){
 void SV_Tick(){
  if(!SV_Active()||!players[consoleplayer].mo)return;
  if(SV_MapMode()){
+  // [personal] On the first tic, not in P_SetupLevel: with -warp the first level is
+  // set up before graphics.cfg settings are applied.
+  static unsigned demolished=~0u;
+  if(demolished!=r_levelserial){demolished=r_levelserial;P_AutoDemolish();}
   tickCollapses();
   for(int i=0;i<numsectors;++i)if(mapHeights[i][0]!=sectors[i].floorheight||mapHeights[i][1]!=sectors[i].ceilingheight){
    SV_SectorChanged(&sectors[i]);
@@ -337,6 +352,10 @@ static void impact(float *point,int owner,float radius,float depth=0){
   // original map, so this is not the floor of an earlier crater. It keeps a thick backing layer and stays shallow;
   // only repeated hits into the same crater can break through walls and doors.
   bool firstHit=mapWorld.originalDepth(origin-inward*1.5f)<=0;
+  // [personal] Procedural demolition chips are not player damage: a hit on the floor of
+  // a chip (not yet deepened past it) still counts as a first hit, so it only scars.
+  if(!firstHit)for(const auto& c:demolitionChips)
+   if(lab::length(origin-c.origin)<c.radius+4&&mapWorld.originalDepth(origin)<=c.depth+1.5f){firstHit=true;break;}
   if(firstHit||!(door?p_breachdoors:p_throughwalls)){
    // Retain a backing layer before the next original air interval. This
    // stops a cosmetic crater silently opening a shortcut with breaches off.
@@ -371,6 +390,29 @@ static void impact(float *point,int owner,float radius,float depth=0){
  scene.blast({point[0]-point[3]*radius*.4f,point[1]-point[4]*radius*.4f,point[2]-point[5]*radius*.4f},radius,owner);
  if(M_CheckParm((char*)"-profilesolid"))printf("SOLID impact owner %d radius %.0f: %.3f ms\n",owner,radius,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count());
 }
+// [personal] Cosmetic level-start carve (procedural corner demolition). A shallow,
+// capped, static cut with no gain, collapse, crumble or chip effects. Rejected on
+// moving/door geometry, without air in front, or without solid backing behind it.
+// Returns 0 rejected, 1 carved, 2 accepted but already present (e.g. from a save).
+extern "C" int SV_Carve(const float point[6],float radius,float depth,float stretch){
+ if(!SV_MapMode()||!SV_Active()||!p_breakablewalls)return 0;
+ if(!SV_Active())return 0;
+ if(!(radius>=2&&radius<=16&&depth>=1&&depth<=8&&stretch>=.25f&&stretch<=2))return 0;
+ lab::Vec origin{point[0],point[1],point[2]},inward{-point[3],-point[4],-point[5]};
+ float n=lab::length(inward);if(!(n>.5f))return 0;inward=inward*(1/n);
+ if(mapWorld.originalDepth(origin-inward*2)>=0||mapWorld.originalDepth(origin+inward*(depth+8))<4)return 0;
+ int sector=-1,plane=0;float anchor=0;
+ if(mapWorld.solidOwner(origin+inward*.5f,sector,plane,anchor)&&sector>=0&&sectorMoves(sector,plane))return 0;
+ DemolitionChip chip{origin,inward,radius,depth,stretch};
+ // blast() is false when an identical cut is already present (loaded from a save).
+ bool fresh=applyChip(chip);
+ demolitionChips.push_back(chip);
+ return fresh?1:2;
+}
+extern "C" float SV_SolidDepth(float x,float y,float z){
+ return SV_MapMode()&&SV_Active()?mapWorld.originalDepth({x,y,z}):-1e9f;
+}
+extern "C" int SV_CarveCount(void){return int(demolitionChips.size());}
 void SV_Impact(float *point,int owner,float radius){
  if(SV_MapMode()&&radius<=2)impact(point,owner,4,.12f);
  else impact(point,owner,radius);
