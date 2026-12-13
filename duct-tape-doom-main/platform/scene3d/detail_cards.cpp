@@ -464,7 +464,7 @@ Image &cardImage(int variant,bool debug) {
 
 // ---------------------------------------------------------------------------
 // The cards of this level.
-enum Kind { K_WEB,K_EDGEWEB,K_CABLE,K_CHAIN,K_DEBRIS,K_POSTER,K_STRIPE,K_GLASS,K_PAPERS,K_KINDS };
+enum Kind { K_WEB,K_EDGEWEB,K_CABLE,K_CHAIN,K_DEBRIS,K_POSTER,K_STRIPE,K_GLASS,K_PAPERS,K_STONE,K_KINDS }; // [personal] K_STONE: detail_cards_stone.inc
 // [personal] Research clutter types, for the log.
 enum { R_GLASS,R_BLOWN,R_SHEET,R_SCRAP,R_FAN,R_CLIP,R_FOLDER,R_BLOODY,R_BURNT,R_TYPES };
 const char *researchNames[R_TYPES]={"glass","blown glass","sheets","scraps","fans","clipboards","folders","bloody papers","burnt papers"};
@@ -502,7 +502,8 @@ float segmentDistance(Point p,Point a,Point b) {
 int sectorOf(float x,float y) {return int(R_PointInSubsector((fixed_t)(x*FRACUNIT),(fixed_t)(y*FRACUNIT))->sector-sectors);}
 
 float researchAmount() {return settings.researchClutter?std::clamp(settings.researchClutterAmount,0.0f,2.0f):0.0f;}
-int settingsKey() {return (settings.detailCards?1+(int)std::lround(std::clamp(settings.detailCardsAmount,0.0f,1.5f)*100):0)+1000*(int)std::lround(researchAmount()*100);}
+int settingsKey() {return (settings.detailCards?1+(int)std::lround(std::clamp(settings.detailCardsAmount,0.0f,1.5f)*100):0)+1000*(int)std::lround(researchAmount()*100)+
+                         1000000*(settings.stoneDebris?1+(int)std::lround(std::clamp(settings.stoneDebrisAmount,0.0f,2.0f)*100):0);}
 
 void addCheck(Card &card,float x,float y,float z) {if(card.checkCount<3)card.checks[card.checkCount++]={x,y,z};}
 
@@ -538,11 +539,14 @@ void flatCard(Card &card,float cx,float cy,float halfU,float halfV,float angle,f
     addCheck(card,cx,cy,z-1);addCheck(card,cx,cy,z+1);
 }
 
+#include "detail_cards_stone.inc"
+
 void build() {
-    cards.clear();staticVertices.clear();strandPoints.clear();kindCounts={};
+    cards.clear();staticVertices.clear();strandPoints.clear();kindCounts={};stoneCardCounts={};
     bakedKey=~0u;hiddenRevision=~0u;
     float scale=settings.detailCards?std::clamp(settings.detailCardsAmount,0.0f,1.5f)/0.5f:0.0f,rscale=researchAmount();
-    if((scale<=0&&rscale<=0)||numsectors<=0)return;
+    float sscale=stoneCardAmount();
+    if((scale<=0&&rscale<=0&&sscale<=0)||numsectors<=0)return;
     int lump=mapLump();
     uint32_t seed=mapHash(lump);
     std::vector<Clear> clear=keepClear(lump);
@@ -1106,12 +1110,14 @@ void build() {
             }
         }
     }
+    // 7. [personal] Stone debris: sand, gravel, grit, scree and corner heaps by stony walls.
+    if(sscale>0)placeStoneCards(edges,starts,seed,sscale,floorOk,guardDistance,clearOf,candidate);
     // Take candidates in hashed order, within each kind's cap and spacing.
-    const int caps[K_KINDS]={90,30,48,40,220,12,40,70,200};
+    const int caps[K_KINDS]={90,30,48,40,220,12,40,70,200,170};
     std::sort(candidates.begin(),candidates.end(),[](const Candidate &a,const Candidate &b){return a.order!=b.order?a.order<b.order:a.kind<b.kind;});
     std::vector<std::vector<Point>> placed(K_KINDS);
     for(const Candidate &c:candidates) {
-        int cap=std::min(600,(int)std::lround(caps[c.kind]*(c.kind>=K_GLASS?rscale:scale)));
+        int cap=std::min(600,(int)std::lround(caps[c.kind]*(c.kind==K_STONE?sscale:c.kind>=K_GLASS?rscale:scale)));
         if(kindCounts[c.kind]>=cap)continue;
         bool apart=true;
         if(c.spacing>0)for(Point p:placed[c.kind])if(std::hypot(p.x-c.x,p.y-c.y)<c.spacing){apart=false;break;}
@@ -1131,6 +1137,11 @@ void build() {
     }
     fprintf(stderr,"3D detail cards: map hash %08x, webs %d, web sheets %d, cables %d, chains %d, debris %d, posters %d, stripes %d.\n",
             seed,kindCounts[K_WEB],kindCounts[K_EDGEWEB],kindCounts[K_CABLE],kindCounts[K_CHAIN],kindCounts[K_DEBRIS],kindCounts[K_POSTER],kindCounts[K_STRIPE]);
+    if(sscale>0) {
+        std::string summary;
+        for(int t=0;t<SC_TYPES;++t){summary+=t?", ":" ";summary+=stoneCardNames[t];summary+=' ';summary+=std::to_string(stoneCardCounts[t]);}
+        fprintf(stderr,"3D stone debris (cards): %d of %d:%s.\n",kindCounts[K_STONE],std::min(600,(int)std::lround(caps[K_STONE]*sscale)),summary.c_str());
+    }
     if(rscale>0) {
         std::array<int,R_TYPES> counts{};
         for(const Card &card:cards)if(card.rtype>=0)++counts[card.rtype];
@@ -1170,7 +1181,7 @@ void refreshHidden() {
 } // namespace
 
 void buildDetailCards(const Uniforms &camera) {
-    if(!(settings.detailCards||researchAmount()>0)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||floors.empty()||sectorFloors.size()<(size_t)numsectors||SV_Scene())return;
+    if(!(settings.detailCards||researchAmount()>0||stoneCardAmount()>0)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||floors.empty()||sectorFloors.size()<(size_t)numsectors||SV_Scene())return;
     // [personal] Research clutter puts glass under windows: build again once the panes are known.
     unsigned panes=researchAmount()>0?windowPaneSerial():~0u;
     if(builtLevel!=r_levelserial||builtKey!=settingsKey()||builtPanes!=panes) {builtLevel=r_levelserial;builtKey=settingsKey();builtPanes=panes;build();}
@@ -1185,8 +1196,8 @@ void buildDetailCards(const Uniforms &camera) {
         float limit=card.kind==K_DEBRIS||card.kind>=K_GLASS?768:card.kind==K_STRIPE||card.kind==K_POSTER?1280:1536;
         if(distance-card.reach>limit||dx*fx+dy*fy+dz*fz<-card.reach)continue;
         const sector_t *sector=&sectors[card.sector];
-        Image &image=cardImage(card.variant,debug);
-        auto &out=batches[detailKeyBase+card.variant+(debug?256:0)];
+        Image &image=card.kind==K_STONE?stoneCardImage(card.variant,debug):cardImage(card.variant,debug);
+        auto &out=batches[card.kind==K_STONE?stoneCardKey(card.variant,debug):detailKeyBase+card.variant+(debug?256:0)];
         if(!card.sprite) {
             // Lit like the surface under it; lifted off it with distance.
             if(card.nz>0&&ez<card.z)continue;                                              // under the floor

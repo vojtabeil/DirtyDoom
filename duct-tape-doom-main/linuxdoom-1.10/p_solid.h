@@ -35,6 +35,12 @@ float SV_SolidDepth(float x,float y,float z);
 int SV_CarveCount(void);
 extern int p_autodemolish,p_autodemolish_amount;
 void P_AutoDemolish(void);
+/* [personal] The corner chips of this level (for stone debris at their feet):
+   corner vertex, outward direction, chip height and the wall's texture.
+   Reset at every P_AutoDemolish call; the serial changes whenever the list does. */
+int P_DemolishChipCount(void);
+unsigned P_DemolishChipSerial(void);
+int P_DemolishChip(int index,float *x,float *y,float *outx,float *outy,float *z,int *texture);
 #ifdef __cplusplus
 }
 #endif

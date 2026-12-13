@@ -487,6 +487,14 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "never on doors, lifts, liquids or near pickups. The wear debug option paints them in loud colours."),
                 slider("research_clutter_amount","Research clutter amount",&s.researchClutterAmount,0,2,0.1,
                     "How much research clutter: 1 is clearly visible.",[](const Settings &d){return d.researchClutter!=0;}),
+                check("stone_debris","Stone debris",&s.stoneDebris, // [personal]
+                    "Stones fallen out of stone and rock walls, the same every time: loose cobbles in the wall's own colours, small "
+                    "piles, gravel mounds, sand drifts, grit and scree fans along their feet and in corners, now and then a boulder in "
+                    "caves and outdoor rock, fresh fragments under chipped corners. Strongest by rock walls and on dirt and rock floors, "
+                    "light in brick and marble rooms, none in clean tech rooms, charred in hell. Never on doors, lifts, liquids or near "
+                    "pickups. The wear debug option paints them in loud colours."),
+                slider("stone_debris_amount","Stone debris amount",&s.stoneDebrisAmount,0,2,0.1,
+                    "How much stone debris: 1 is occasional but noticeable, a few features per stone room.",[](const Settings &d){return d.stoneDebris!=0;}),
                 check("infrastructure","Infrastructure runs",&s.infrastructure, // [personal]
                     "Ventilation ducts, pipes with valves and flanges, conduits with junction boxes, sagging cable bundles and "
                     "cable trays run along the walls and ceilings of tech areas, the same every time. Never on doors, switches, "

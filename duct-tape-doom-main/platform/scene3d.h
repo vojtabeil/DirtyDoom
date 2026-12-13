@@ -170,6 +170,8 @@ struct Settings {
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
     float researchClutterAmount=1.0f; // [personal] How much research clutter (0-2; 1 clearly visible).
+    int stoneDebris=1; // [personal] Stone debris: loose stones, piles, gravel, sand drifts and scree at the feet of stone and rock walls and on stony floors.
+    float stoneDebrisAmount=1.0f; // [personal] How much stone debris (0-2; 1 occasional but noticeable).
     int infrastructure=1; // [personal] Procedural ducts, pipes, conduits, cable bundles and trays along walls and ceilings in tech areas.
     float infrastructureAmount=1.0f; // [personal] How many runs (0-2; 1 clearly visible).
     int organicGrowth=1; // [personal] Flesh tendrils, sinew and nodes creeping through corrupted areas (later episodes).
