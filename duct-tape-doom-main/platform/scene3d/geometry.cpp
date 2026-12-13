@@ -45,8 +45,10 @@ static void addWall(const line_t &line,int side,Point a,Point b,float bottom,flo
     // Wall coordinates restart on every line, so each section seeds its own tiles.
     unsigned seed=(unsigned)(&line-lines)*8u+(unsigned)side*4u+(unsigned)span+1u;
     if(!addBrokenWall(out,line,side,span,material,a,b,bottom,top,u,anchor,light,mode,seed)) {
+        if(span!=2||!edgeWearWall(out,line,side,a,b,bottom,top,u,anchor,light,mode,seed)) { // [personal] blunted edge's riser
         for(int n=0;n<4;++n) {bakeWallCoordinates(line,side,n==1||n==2?len:0,corners[n],true);corners[n].statics=seed;}
         quad(out,corners[0],corners[1],corners[2],corners[3]);
+        }
     }
     lampGlow(out,first,sides[line.sidenum[side]].sector,wallImage(tex));
 }
@@ -371,7 +373,8 @@ static void flatGeometry(const std::vector<float> &skyTop) {
             if(addExcavatedFlat(i,ceiling,-1-lump,z,light,mirror|sectorMode(sector)))continue;
             auto &out=batches[-1-lump];size_t first=out.size();
             if(!addBrokenFlat(out,i,int(sector-sectors),ceiling,lumpImage(lump,true),z,light,mirror|sectorMode(sector))&&
-               (ceiling||support>=0||mirror||!groundReliefFlat(i,int(sector-sectors),z,light,sectorMode(sector),out))) // [personal] ground relief
+               (ceiling||support>=0||mirror||(!edgeWearFlat(i,int(sector-sectors),z,light,sectorMode(sector),out)&&
+                                                !groundReliefFlat(i,int(sector-sectors),z,light,sectorMode(sector),out)))) // [personal] edge wear, ground relief
                 for(size_t n=1;n+1<poly.size();++n) for(Point p:{poly[0],poly[n],poly[n+1]})
                     out.push_back({p.x,p.y,z,p.x,-p.y,light,mirror|sectorMode(sector)});
             lampGlow(out,first,sector,lumpImage(lump,true));
@@ -716,6 +719,13 @@ void geometry(const Uniforms &camera,float fraction) {
     const auto &skyTop=skyTops(fraction);
     timing(2);
     groundReliefFrame(camera); // [personal]
+    edgeWearFrame(camera); // [personal]
+    { // [personal] edge wear only on leaves the eye can see (Doom's own visibility)
+        static std::vector<char> candidate,visible;
+        uint64_t began=SDL_GetPerformanceCounter();
+        if(edgeWearCandidates(candidate)){visible.assign(numsubsectors,0);visibleLeaves(camera,candidate,visible);edgeWearVisible(visible);}
+        edgeWearTiming(1000.0*(SDL_GetPerformanceCounter()-began)/SDL_GetPerformanceFrequency());
+    }
     if(!buildSolidScene(fraction)){
         flatGeometry(skyTop);timing(3);
         wallGeometry(camera,skyTop,planGlassCaptures(camera));

@@ -413,6 +413,10 @@ extern "C" float SV_SolidDepth(float x,float y,float z){
  return SV_MapMode()&&SV_Active()?mapWorld.originalDepth({x,y,z}):-1e9f;
 }
 extern "C" int SV_CarveCount(void){return int(demolitionChips.size());}
+extern "C" int SV_CarveChip(int index,float out[4]){
+ if(index<0||index>=int(demolitionChips.size()))return 0;
+ const auto& c=demolitionChips[index];out[0]=c.origin.x;out[1]=c.origin.y;out[2]=c.origin.z;out[3]=c.radius;return 1;
+}
 void SV_Impact(float *point,int owner,float radius){
  if(SV_MapMode()&&radius<=2)impact(point,owner,4,.12f);
  else impact(point,owner,radius);

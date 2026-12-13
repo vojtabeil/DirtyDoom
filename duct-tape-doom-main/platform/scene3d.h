@@ -168,6 +168,8 @@ struct Settings {
     int acidDrips=1; // [personal] Acid dripping from a low ceiling onto a few barrels.
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
+    int edgeWear=1; // [personal] Steps and drops in hellish and natural areas have worn, rounded edges; drawing only.
+    float edgeWearAmount=1.0f; // [personal] How deep the wear goes (0-2; 1 is 3-7 units by height).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
     float researchClutterAmount=1.0f; // [personal] How much research clutter (0-2; 1 clearly visible).
     int infrastructure=1; // [personal] Procedural ducts, pipes, conduits, cable bundles and trays along walls and ceilings in tech areas.
