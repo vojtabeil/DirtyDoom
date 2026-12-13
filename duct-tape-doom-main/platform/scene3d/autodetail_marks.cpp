@@ -2,37 +2,49 @@
    fighting on the walls, placed from the map itself (its THINGS, lines,
    specials) and what its wall textures are (autodetail_classes.inc, from
    texture-classes.json; names it does not know fall back to the engine's
-   material rules). Drawn by world/wear.glsl, kinds 10-16:
-   - 10 scrapes: a few thin parallel diagonal scratches at hip height on
-     metal, panels, crates, cement and wood; mostly near doors, lifts and
-     switches (never on them).
-   - 11 claw marks: three or four parallel gouges by the starts of imps,
+   material rules). Drawn by world/wear.glsl, kinds 10-19, each with a shape
+   and flags of its own (the record's variant), so no two look alike:
+   - 10 scrapes at hip height on metal, panels, crates, cement and wood, in
+     seven shapes: parallel scrapes, a single long gouge, a chaotic cluster,
+     cross-hatching, door-swing arcs (low, by doors), a zig-zag, a tool's
+     bright sheen; bright bare metal or dark, one or two texels deep, the
+     rim on either side. Mostly near doors, lifts and switches (never on
+     them); chaos, hatching and zig-zags more in hell.
+   - 11 claw marks: two to five gouges (more for barons and knights), some
+     torn out at the end, burned dark on hell walls, by the starts of imps,
      demons, spectres, barons and knights, and a few more in hell maps.
-   - 12 scuffs: boot and cart marks low on the walls of corridors and beside
-     doorways.
-   - 13 bullet pocks: clusters of small dark pits with a light rim where a
-     hitscanner's start faces a wall, behind the player start where such a
-     monster sees it, and by dead soldiers and players.
+   - 12 scuffs low on corridor walls and beside doorways: boot dashes, a drag
+     line along the foot of the wall, heel arcs.
+   - 13 bullet pocks where a hitscanner's start faces a wall (sergeants: a
+     wide shotgun spray), behind the player start where such a monster sees
+     it, and by dead soldiers and players (sometimes a tight burst).
    - 14 cracks: branching cracks from a wall's corner on stone, cement,
      marble, rock and hell stone; a rare few glow like lava in hot hell rooms.
    - 15 rust runs: short stains running down from the top of metal walls,
      ledges and pipes; water stains on the rest.
    - 16 blood smears: a hand smear running down or a drag mark, on the wall
      next to a corpse placed in the map (rare).
+   - 17 tally marks: rare groups of four struck through, at eye height.
+   - 18 chipped paint on plates, crates, cement and wood: ragged patches of a
+     lighter (or darker) layer under it.
+   - 19 dents: round dents with a lit rim or stars of short gouges.
    Every mark sits on one wall side (line*2+side) at fixed texels: the
    record holds its left edge in the wall's u (texture) coordinate and its
    bottom height, so marks stay on the texel grid of the wall's artwork.
-   Never on doors, switches, key markers, signs, lights, screens, animated or
-   see-through textures, sky or liquid rooms, lines with specials (or walls
-   of the same texture near them: secret doors), nor on walls of sectors
-   that move. Caps per map, per sector and per wall keep them rare. */
+   The same wall gets different shapes. Never on doors, switches, key
+   markers, signs, lights, screens, animated or see-through textures, sky or
+   liquid rooms, lines with specials (or walls of the same texture near
+   them: secret doors), nor on walls of sectors that move. Caps per map
+   (scaled by autoDetailMarksAmount), per sector and per wall. */
 #include "internal.h"
 
 namespace doom3d {
 namespace {
 #include "autodetail_classes.inc"
 
-enum { MK_SCRAPE=10,MK_CLAW=11,MK_SCUFF=12,MK_BULLET=13,MK_CRACK=14,MK_RUST=15,MK_BLOOD=16 };
+enum { MK_SCRAPE=10,MK_CLAW=11,MK_SCUFF=12,MK_BULLET=13,MK_CRACK=14,MK_RUST=15,MK_BLOOD=16,MK_TALLY=17,MK_CHIP=18,MK_DENT=19,MK_KINDS=20 };
+// Scrape shapes (kind 10, variant & 7).
+enum { SC_PARALLEL,SC_GOUGE,SC_CHAOS,SC_HATCH,SC_ARC,SC_ZIGZAG,SC_SHEEN };
 
 // What a wall texture is, for the rules below.
 struct WallClass { int cls=ADC_UNKNOWN; unsigned bits=0; };
@@ -117,15 +129,19 @@ struct Builder {
     std::vector<int> sectorMarks,sectorCap;
     struct Placed { int key;float x0,z0,x1,z1; };
     std::vector<Placed> placed;
-    int counts[17]={},caps[17]={},glowing=0;
+    int counts[MK_KINDS]={},caps[MK_KINDS]={},glowing=0;
+    float dens; // Chance multiplier: strength scale (to 1.5) times the marks' own density.
+    std::map<std::pair<int,int>,uint32_t> usedShapes; // (wall, kind) -> variants used there
     int theme=ADM_TECH_BASE;
 
-    Builder(uint32_t s,float amount,std::vector<AutoDetailRecord> &o):seed(s),out(o) {
+    Builder(uint32_t s,float amount,float density,std::vector<AutoDetailRecord> &o):seed(s),out(o) {
         scale=std::clamp(amount/0.6f,0.0f,2.5f);
         strength=std::min(scale,1.0f);
-        float c=std::min(scale,1.5f);
+        float d=std::clamp(density,0.0f,2.0f),c=std::min(scale,1.5f)*d;
+        dens=std::min(scale,1.5f)*d;
         auto cap=[&](int kind,int base){caps[kind]=(int)std::lround(base*c);};
-        cap(MK_SCRAPE,22);cap(MK_CLAW,18);cap(MK_SCUFF,26);cap(MK_BULLET,18);cap(MK_CRACK,20);cap(MK_RUST,20);cap(MK_BLOOD,8);
+        cap(MK_SCRAPE,44);cap(MK_CLAW,30);cap(MK_SCUFF,44);cap(MK_BULLET,30);cap(MK_CRACK,32);cap(MK_RUST,32);cap(MK_BLOOD,12);
+        cap(MK_TALLY,5);cap(MK_CHIP,30);cap(MK_DENT,22);
     }
 
     bool liquid(int s) const {return (size_t)s<sectorMist.size()&&sectorMist[s].liquid;}
@@ -238,7 +254,7 @@ struct Builder {
             }
         }
         sectorMarks.assign(numsectors,0);sectorCap.assign(numsectors,0);
-        for(int i=0;i<numsectors;++i)sectorCap[i]=std::min(6,2+sectors[i].linecount/8);
+        for(int i=0;i<numsectors;++i)sectorCap[i]=std::min(9,3+sectors[i].linecount/6);
     }
 
     void findTheme(int lump) {
@@ -255,8 +271,9 @@ struct Builder {
     bool hellTheme() const {return theme!=ADM_TECH_BASE;}
 
     // A mark at x0 (along the span from its start) and z0, w by h texels.
-    bool place(int kind,Span &s,float x0,float z0,int w,int h,uint32_t own,float amount,bool fromTop=false) {
-        if(counts[kind]>=caps[kind]||s.texture<0||s.marks>=2)return false;
+    // variant: the mark's shape and flags (world/wear.glsl), at most 255.
+    bool place(int kind,Span &s,float x0,float z0,int w,int h,uint32_t own,float amount,bool fromTop=false,int variant=0) {
+        if(counts[kind]>=caps[kind]||s.texture<0||s.marks>=3)return false;
         if(sectorMarks[s.sector]>=sectorCap[s.sector])return false;
         x0=std::floor(x0);z0=std::floor(z0);
         if(x0<s.keepA||x0+w>s.len-s.keepB)return false;
@@ -265,9 +282,17 @@ struct Builder {
         for(const Placed &p:placed)
             if(p.key==key&&x0<p.x1+6&&x0+w>p.x0-6&&z0<p.z1+6&&z0+h>p.z0-6)return false;
         placed.push_back({key,x0,z0,x0+w,z0+h});
+        usedShapes[{key,kind}]|=1u<<(variant&31);
         ++counts[kind];++s.marks;++sectorMarks[s.sector];
-        out.push_back({s.sector,{(float)kind,(float)key,s.u0+x0,z0},{(float)w,(float)h,(float)(own&0xffff),std::min(amount*strength,1.0f)}});
+        out.push_back({s.sector,{(float)kind,(float)key,s.u0+x0,z0},{(float)w,(float)h,(float)((own&0xffffu)|((uint32_t)variant<<16)),std::min(amount*strength,1.0f)}});
         return true;
+    }
+    // A shape not yet on this wall: the wanted one, else the next free of n.
+    int freshShape(const Span &s,int kind,int shape,int n) {
+        auto it=usedShapes.find({s.line*2+s.side,kind});
+        uint32_t used=it==usedShapes.end()?0:it->second;
+        for(int k=0;k<n;++k){int v=(shape+k)%n;if(!(used&(1u<<v)))return v;}
+        return shape;
     }
     // Spans in an order of the map's own.
     std::vector<int> order(uint32_t salt) const {
@@ -336,18 +361,82 @@ struct Builder {
     }
 
     // --- The kinds -----------------------------------------------------
+    // Scrapes, in seven shapes: by doors and lifts door-swing arcs, tool
+    // sheens and parallel scrapes; elsewhere single gouges, chaotic
+    // clusters, cross-hatching and zig-zags (more of those in hell).
     void scrapes() {
         for(int i:order(0x5c7a9e01u)) {
             Span &s=spans[i];
             if(!scrapeable(s.cls)||s.upper)continue;
-            float chance=(s.nearSpecial?0.4f:0.05f)*std::min(s.len/128.0f,2.0f)*std::min(scale,1.5f);
+            float chance=(s.nearSpecial?0.6f:0.09f)*std::min(s.len/128.0f,2.0f)*dens;
             uint32_t own=hash32(seed^(uint32_t)i*0x27d4eb2fu^0x1a2b3c4du);
             if(unitHash(own,1)>=chance)continue;
-            int w=12+(int)(unitHash(own,2)*16),h=10+(int)(unitHash(own,3)*7);
+            float r=unitHash(own,6);int shape;
+            if(s.nearSpecial) shape=r<0.25f?SC_ARC:r<0.45f?SC_SHEEN:r<0.75f?SC_PARALLEL:r<0.9f?SC_GOUGE:SC_HATCH;
+            else if(hellTheme()) shape=r<0.2f?SC_PARALLEL:r<0.4f?SC_GOUGE:r<0.65f?SC_CHAOS:r<0.8f?SC_HATCH:SC_ZIGZAG;
+            else shape=r<0.3f?SC_PARALLEL:r<0.5f?SC_GOUGE:r<0.65f?SC_CHAOS:r<0.78f?SC_HATCH:r<0.88f?SC_ZIGZAG:SC_SHEEN;
+            shape=freshShape(s,MK_SCRAPE,shape,7);
+            float floor=units(sectors[s.sector].floorheight),u2=unitHash(own,2),u3=unitHash(own,3);
+            int w,h;float z=floor+22+unitHash(own,5)*16;
+            switch(shape) {
+            case SC_GOUGE: w=24+(int)(u2*36);h=6+(int)(u3*5);break;
+            case SC_CHAOS: w=10+(int)(u2*10);h=8+(int)(u3*7);break;
+            case SC_HATCH: w=10+(int)(u2*10);h=10+(int)(u3*7);break;
+            case SC_ARC: w=16+(int)(u2*18);h=10+(int)(u3*9);z=floor+2+unitHash(own,5)*10;break;
+            case SC_ZIGZAG: w=14+(int)(u2*18);h=6+(int)(u3*7);break;
+            case SC_SHEEN: w=28+(int)(u2*40);h=5+(int)(u3*3);break;
+            default: w=12+(int)(u2*18);h=10+(int)(u3*8);
+            }
+            // Flags: 8 dark instead of bright, 16 deep (two texels), 32 rim below.
+            int flags=(unitHash(own,7)<(hellTheme()?0.5f:0.3f)?8:0)|(unitHash(own,8)<0.4f?16:0)|(unitHash(own,9)<0.5f?32:0);
+            float x=s.keepA+unitHash(own,4)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
+            place(MK_SCRAPE,s,x,z,w,h,own,0.67f,false,shape|flags);
+        }
+        // Tally marks: rare, at eye height, groups of four struck through.
+        for(int i:order(0x0ddba11u)) {
+            Span &s=spans[i];
+            if(s.upper||!(scrapeable(s.cls)||stoneish(s.cls)))continue;
+            uint32_t own=hash32(seed^(uint32_t)i*0x2545f491u^0x7a11e5u);
+            if(unitHash(own,1)>=0.02f*std::min(s.len/128.0f,2.0f)*dens)continue;
+            int groups=1+(int)(unitHash(own,2)*2.99f),extra=(int)(unitHash(own,3)*4.99f)%4;
+            int w=groups*12+extra*2+2,h=8+(int)(unitHash(own,4)*3);
+            float floor=units(sectors[s.sector].floorheight);
+            float x=s.keepA+unitHash(own,5)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
+            place(MK_TALLY,s,x,floor+44+unitHash(own,6)*14,w,h,own,0.67f,false,groups|(extra<<2)|(unitHash(own,7)<0.5f?16:0));
+        }
+    }
+    // Chipped paint on painted plates and cement: patches of the lighter
+    // (or darker) layer under it; dents where something heavy hit.
+    void chipsAndDents() {
+        for(int i:order(0x51ed270bu)) {
+            Span &s=spans[i];
+            if(!(s.cls.cls==ADC_TECH_PANEL||s.cls.cls==ADC_METAL||s.cls.cls==ADC_CRATE||s.cls.cls==ADC_CEMENT||s.cls.cls==ADC_SUPPORT_TRIM||s.cls.cls==ADC_WOOD))continue;
+            uint32_t own=hash32(seed^(uint32_t)i*0x9e3779b1u^0x0c41b5u);
+            if(unitHash(own,1)>=0.12f*std::min(s.len/128.0f,2.0f)*dens)continue;
+            int w=8+(int)(unitHash(own,2)*16),h=6+(int)(unitHash(own,3)*12);
+            float lo=s.zlo+6,hi=std::max(lo,s.zhi-h-6);
+            float x=s.keepA+unitHash(own,4)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
+            place(MK_CHIP,s,x,lo+unitHash(own,5)*(hi-lo),w,h,own,0.67f,false,unitHash(own,6)<0.65f?1:0);
+        }
+        for(int i:order(0xde17u)) {
+            Span &s=spans[i];
+            if(s.upper||s.cls.cls==ADC_SKIN)continue;
+            uint32_t own=hash32(seed^(uint32_t)i*0x7feb352du^0xd3e7u);
+            if(unitHash(own,1)>=(s.nearSpecial?0.12f:0.05f)*std::min(s.len/128.0f,2.0f)*dens)continue;
+            int shape=metalish(s.cls)||s.cls.cls==ADC_TECH_PANEL?(unitHash(own,2)<0.7f?0:1):(unitHash(own,2)<0.4f?0:1);
+            shape=freshShape(s,MK_DENT,shape,2);
+            int w=7+(int)(unitHash(own,3)*6),h=w;
             float floor=units(sectors[s.sector].floorheight);
             float x=s.keepA+unitHash(own,4)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
-            place(MK_SCRAPE,s,x,floor+22+unitHash(own,5)*14,w,h,own,0.67f);
+            place(MK_DENT,s,x,floor+16+unitHash(own,5)*40,w,h,own,0.75f,false,shape|(unitHash(own,6)<0.5f?2:0));
         }
+    }
+    // A claw's variant: strokes - 2 (0-3, big monsters more), 4 torn out at
+    // the end, 8 burned (hell walls), 16 rim on the left.
+    int clawVariant(const Span &s,uint32_t own,bool big) {
+        int strokes=big?2+(int)(unitHash(own,11)*1.99f):(int)(unitHash(own,11)*3.99f);
+        bool burned=hellTheme()&&hellish(s.cls)&&unitHash(own,12)<0.5f;
+        return strokes|(unitHash(own,13)<0.35f?4:0)|(burned?8:0)|(unitHash(own,14)<0.5f?16:0);
     }
     // Claws: by monster starts with claws, then a few in hellish rooms.
     void claws(const std::vector<MapThing> &things) {
@@ -355,28 +444,30 @@ struct Builder {
             float chance;
             switch(t.type){case 3001:chance=0.3f;break;case 3002:case 58:chance=0.7f;break;case 3003:case 69:chance=0.8f;break;default:continue;}
             uint32_t own=hash32(seed^(uint32_t)(t.x*73856093)^(uint32_t)(t.y*19349663)^0x77c1a3e5u);
-            if(unitHash(own,1)>=chance*std::min(scale,1.5f))continue;
+            if(unitHash(own,1)>=chance*dens)continue;
             Span *best=nullptr;float bestAlong=0,bestD=1e9f;
             nearWalls((float)t.x,(float)t.y,128,[&](Span &s,float along,float d){if(s.cls.cls!=ADC_SKIN&&!s.upper&&d<bestD){best=&s;bestD=d;bestAlong=along;}});
             if(!best)continue;
-            int w=14+(int)(unitHash(own,2)*6),h=14+(int)(unitHash(own,3)*10);
+            int v=clawVariant(*best,own,t.type==3003||t.type==69);
+            int strokes=2+(v&3),w=6+strokes*4+(int)(unitHash(own,2)*6),h=12+(int)(unitHash(own,3)*14);
             float floor=units(sectors[best->sector].floorheight);
             float x=bestAlong-w*0.5f+(unitHash(own,4)-0.5f)*24;
             x=std::clamp(x,best->keepA,std::max(best->keepA,best->len-best->keepB-w));
-            place(MK_CLAW,*best,x,floor+32+unitHash(own,5)*24,w,h,own,0.75f);
+            place(MK_CLAW,*best,x,floor+(t.type==3001?28:34)+unitHash(own,5)*24,w,h,own,0.75f,false,v);
         }
         if(!hellTheme())return;
         int ambient=0;
         for(int i:order(0x3e1f00d5u)) {
-            if(ambient>=(theme==ADM_HELL?6:3))break;
+            if(ambient>=(int)std::lround((theme==ADM_HELL?10:5)*dens))break;
             Span &s=spans[i];
             if(s.upper||s.cls.cls==ADC_SKIN||!(hellish(s.cls)||s.narrow))continue;
             uint32_t own=hash32(seed^(uint32_t)i*0x85ebca6bu^0x0c1a3b77u);
-            if(unitHash(own,1)>=0.08f)continue;
-            int w=14+(int)(unitHash(own,2)*6),h=14+(int)(unitHash(own,3)*10);
+            if(unitHash(own,1)>=0.12f)continue;
+            int v=clawVariant(s,own,false);
+            int strokes=2+(v&3),w=6+strokes*4+(int)(unitHash(own,2)*6),h=12+(int)(unitHash(own,3)*14);
             float floor=units(sectors[s.sector].floorheight);
             float x=s.keepA+unitHash(own,4)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
-            if(place(MK_CLAW,s,x,floor+30+unitHash(own,5)*28,w,h,own,0.67f))++ambient;
+            if(place(MK_CLAW,s,x,floor+30+unitHash(own,5)*28,w,h,own,0.67f,false,v))++ambient;
         }
     }
     void scuffs() {
@@ -385,18 +476,23 @@ struct Builder {
             if(s.upper||s.cls.cls==ADC_SKIN)continue;
             float floor=units(sectors[s.sector].floorheight);
             if(s.zlo>floor+0.5f)continue;
-            float chance=(s.nearDoor?0.5f:s.narrow?0.3f:0.03f)*std::min(s.len/128.0f,2.0f)*std::min(scale,1.5f);
+            float chance=(s.nearDoor?0.75f:s.narrow?0.5f:0.06f)*std::min(s.len/128.0f,2.0f)*dens;
             uint32_t own=hash32(seed^(uint32_t)i*0x165667b1u^0x5bd1e995u);
             if(unitHash(own,1)>=chance)continue;
-            int w=16+(int)(unitHash(own,2)*32),h=6+(int)(unitHash(own,3)*6);
+            // 0 boot dashes, 1 a drag line along the foot of the wall, 2 heel arcs.
+            float r=unitHash(own,5);
+            int shape=freshShape(s,MK_SCUFF,r<0.55f?0:r<0.8f?1:2,3);
+            int w=shape==1?40+(int)(unitHash(own,2)*56):16+(int)(unitHash(own,2)*32),h=shape==1?5:6+(int)(unitHash(own,3)*6);
             float x=s.keepA+unitHash(own,4)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
-            place(MK_SCUFF,s,x,floor,w,h,own,0.67f);
+            place(MK_SCUFF,s,x,floor,w,h,own,0.67f,false,shape);
         }
     }
-    void cluster(Span *s,float along,float z,uint32_t own) {
+    // Variant 1: a shotgun's wide spray of small pits; 2: a tight burst.
+    void cluster(Span *s,float along,float z,uint32_t own,int variant=0) {
         if(!s||s->cls.cls==ADC_SKIN)return;
-        int w=14+(int)(unitHash(own,2)*14),h=10+(int)(unitHash(own,3)*8);
-        place(MK_BULLET,*s,along-w*0.5f+(unitHash(own,4)-0.5f)*8,z-h*0.5f,w,h,own,1.0f);
+        int w=variant==1?26+(int)(unitHash(own,2)*16):variant==2?8+(int)(unitHash(own,2)*5):14+(int)(unitHash(own,2)*14);
+        int h=variant==1?14+(int)(unitHash(own,3)*10):variant==2?7+(int)(unitHash(own,3)*4):10+(int)(unitHash(own,3)*8);
+        place(MK_BULLET,*s,along-w*0.5f+(unitHash(own,4)-0.5f)*8,z-h*0.5f,w,h,own,1.0f,false,variant);
     }
     void bullets(const std::vector<MapThing> &things) {
         auto floorAt=[](int x,int y){return units(R_PointInSubsector((fixed_t)x*FRACUNIT,(fixed_t)y*FRACUNIT)->sector->floorheight);};
@@ -408,11 +504,11 @@ struct Builder {
         // Where hitscanners face: the wall they have been firing at.
         for(const MapThing *t:shooters) {
             uint32_t own=hash32(seed^(uint32_t)(t->x*73856093)^(uint32_t)(t->y*19349663)^0x4f1bbcdcu);
-            if(unitHash(own,1)>=0.55f*std::min(scale,1.5f))continue;
+            if(unitHash(own,1)>=0.75f*dens)continue;
             float a=t->angle*(float)doomPi/180.0f+(unitHash(own,5)-0.5f)*0.3f;
             float z=floorAt(t->x,t->y)+32+unitHash(own,6)*16,along,dist;
             Span *s=shoot((float)t->x,(float)t->y,z,std::cos(a),std::sin(a),512,along,dist);
-            if(s&&dist>48)cluster(s,along,z,own);
+            if(s&&dist>48)cluster(s,along,z,own,t->type==9?1:unitHash(own,8)<0.3f?2:0);
         }
         // Behind the player's start, where a hitscanner sees it: its misses.
         for(const MapThing *p:players) {
@@ -425,7 +521,7 @@ struct Builder {
                 uint32_t own=hash32(seed^(uint32_t)(t->x*19349663)^(uint32_t)(p->y*83492791)^0x9b05688cu);
                 float along,dist;
                 Span *s=shoot((float)p->x,(float)p->y,pz,dx/d,dy/d,384,along,dist);
-                if(s&&dist>32){cluster(s,along,pz-4+unitHash(own,7)*10,own);++n;}
+                if(s&&dist>32){cluster(s,along,pz-4+unitHash(own,7)*10,own,t->type==9?1:0);++n;}
             }
         }
         // By dead soldiers and players: a firefight.
@@ -435,7 +531,7 @@ struct Builder {
             if(unitHash(own,1)>=0.5f)continue;
             Span *best=nullptr;float bestAlong=0,bestD=1e9f;
             nearWalls((float)t.x,(float)t.y,96,[&](Span &s,float along,float d){if(d<bestD){best=&s;bestD=d;bestAlong=along;}});
-            if(best)cluster(best,bestAlong,units(sectors[best->sector].floorheight)+36+unitHash(own,6)*14,own);
+            if(best)cluster(best,bestAlong,units(sectors[best->sector].floorheight)+36+unitHash(own,6)*14,own,unitHash(own,8)<0.4f?2:0);
         }
     }
     void cracks() {
@@ -453,7 +549,7 @@ struct Builder {
             Span &s=spans[i];
             if(!stoneish(s.cls)||s.len<128||s.zhi-s.zlo<40)continue;
             uint32_t own=hash32(seed^(uint32_t)i*0xc2b2ae35u^0x3c6ef372u);
-            if(unitHash(own,1)>=0.3f*std::min(s.len/512.0f,1.5f)*std::min(scale,1.5f))continue;
+            if(unitHash(own,1)>=0.45f*std::min(s.len/512.0f,1.5f)*dens)continue;
             int w=20+(int)(unitHash(own,2)*24),h=24+(int)(unitHash(own,3)*32);
             h=std::min(h,(int)(s.zhi-s.zlo)-2);
             // From a corner of the wall: its top or its foot, at either end.
@@ -471,7 +567,7 @@ struct Builder {
             bool metal=metalish(s.cls);
             // Metal walls and ledges; stone under a metal ledge stains with water.
             if(!metal&&!(s.lower&&stoneish(s.cls)))continue;
-            float chance=(s.lower?0.3f:0.12f)*std::min(s.len/128.0f,2.0f)*std::min(scale,1.5f);
+            float chance=(s.lower?0.4f:0.18f)*std::min(s.len/128.0f,2.0f)*dens;
             uint32_t own=hash32(seed^(uint32_t)i*0x27d4eb2fu^0x7f4a7c15u);
             if(unitHash(own,1)>=chance)continue;
             int w=8+(int)(unitHash(own,2)*20),h=std::min(10+(int)(unitHash(own,3)*30),(int)(s.zhi-s.zlo)-1);
@@ -484,7 +580,7 @@ struct Builder {
         for(const MapThing &t:things) {
             if(t.type!=10&&t.type!=12&&t.type!=15&&t.type!=18&&t.type!=19&&t.type!=24)continue;
             uint32_t own=hash32(seed^(uint32_t)(t.x*73856093)^(uint32_t)(t.y*19349663)^0x1b873593u);
-            if(unitHash(own,1)>=0.35f*std::min(scale,1.5f))continue;
+            if(unitHash(own,1)>=0.45f*dens)continue;
             Span *best=nullptr;float bestAlong=0,bestD=1e9f;
             nearWalls((float)t.x,(float)t.y,56,[&](Span &s,float along,float d){if(d<bestD&&!s.upper&&s.cls.cls!=ADC_SKIN){best=&s;bestD=d;bestAlong=along;}});
             if(!best)continue;
@@ -512,10 +608,10 @@ std::vector<MapThing> mapThingsOf(int lump) {
 }
 } // namespace
 
-void autoDetailWallMarks(uint32_t seed,int lump,float amount,std::vector<AutoDetailRecord> &out) {
+void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::vector<AutoDetailRecord> &out) {
     if(numlines<=0||numsectors<=0)return;
     size_t before=out.size();
-    Builder b(seed,amount,out);
+    Builder b(seed,amount,density,out);
     b.findMovers();
     b.findSpans();
     b.findTheme(lump);
@@ -526,11 +622,12 @@ void autoDetailWallMarks(uint32_t seed,int lump,float amount,std::vector<AutoDet
     b.claws(things);
     b.cracks();
     b.scrapes();
+    b.chipsAndDents();
     b.scuffs();
     b.rust();
     static const char *themes[]={"tech","corrupted","hell","flesh","stone"};
-    fprintf(stderr,"3D autodetail: %zu wall marks (%s; scrapes %d, claws %d, scuffs %d, bullets %d, cracks %d (%d glowing), rust %d, blood %d) on %zu walls.\n",
+    fprintf(stderr,"3D autodetail: %zu wall marks (%s; scrapes %d, claws %d, scuffs %d, bullets %d, cracks %d (%d glowing), rust %d, blood %d, tally %d, chips %d, dents %d) on %zu walls.\n",
             out.size()-before,themes[b.theme],b.counts[MK_SCRAPE],b.counts[MK_CLAW],b.counts[MK_SCUFF],b.counts[MK_BULLET],
-            b.counts[MK_CRACK],b.glowing,b.counts[MK_RUST],b.counts[MK_BLOOD],b.spans.size());
+            b.counts[MK_CRACK],b.glowing,b.counts[MK_RUST],b.counts[MK_BLOOD],b.counts[MK_TALLY],b.counts[MK_CHIP],b.counts[MK_DENT],b.spans.size());
 }
 } // namespace doom3d

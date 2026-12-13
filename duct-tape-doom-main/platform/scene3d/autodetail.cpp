@@ -92,7 +92,7 @@ float bloodThing(int type) {
     }
 }
 
-int settingsKey() {return settings.autoDetail?1+(int)std::lround(settings.autoDetailAmount*100)+(settings.autoDetailMarks?1000:0):0;}
+int settingsKey() {return settings.autoDetail?1+(int)std::lround(settings.autoDetailAmount*100)+(settings.autoDetailMarks?1000+1000*(int)std::lround(settings.autoDetailMarksAmount*100):0):0;}
 
 void build(bool cellsReady) {
     records.clear();
@@ -174,7 +174,7 @@ void build(bool cellsReady) {
             records.push_back({sector,{(float)AD_PUDDLE,x,y,8+8*unit(own,6)},{(float)(own&0xffff),0,0,0.55f*std::min(amount/0.6f,1.0f)}});
         }
     }
-    if(settings.autoDetailMarks)autoDetailWallMarks(seed,lump,amount,records);
+    if(settings.autoDetailMarks)autoDetailWallMarks(seed,lump,amount,settings.autoDetailMarksAmount,records);
     fprintf(stderr,"3D autodetail: map hash %08x, %zu records.\n",seed,records.size());
 }
 } // namespace

@@ -155,6 +155,7 @@ struct Settings {
     int autoDetail=1; // [personal] Generated wear: grime, waterlines, soot, blood stains, puddles.
     float autoDetailAmount=0.6f; // [personal] Its strength (0-1.5).
     int autoDetailMarks=1; // [personal] Generated wall marks: scrapes, claws, scuffs, bullet pocks, cracks, rust, blood smears.
+    float autoDetailMarksAmount=1.0f; // [personal] How many wall marks (0-2).
     int autoDetailDebug=0; // [personal] Paint generated wear in loud colours to check placement.
     int detailProps=1; // [personal] Small static voxel props generated from the map: rubble, bones, candles, tech bits, flesh, stalagmite stumps.
     float detailPropsAmount=1.0f; // [personal] Their density (0-3, 1 subtle).

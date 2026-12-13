@@ -415,12 +415,16 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 slider("auto_detail_amount","Generated wear strength",&s.autoDetailAmount,0,1.5,0.05,
                     "How strong the generated wear is.",[](const Settings &d){return d.autoDetail!=0;}),
                 check("auto_detail_marks","Generated wall marks",&s.autoDetailMarks, // [personal]
-                    "A few marks of use and fighting on the walls: scrapes by doors and lifts, claw marks by demons, boot scuffs "
-                    "in corridors, bullet pocks where soldiers stood, cracks in stone, rust runs on metal and the odd bloody smear "
-                    "by a corpse. Never on doors, switches or signs; the same every time.",[](const Settings &d){return d.autoDetail!=0;}),
+                    "Marks of use and fighting on the walls, in many shapes: scrapes, gouges, door-swing arcs and tool sheens by "
+                    "doors and lifts, claw marks by demons, boot scuffs and drag lines in corridors, bullet pocks where soldiers "
+                    "stood, dents, chipped paint, cracks in stone, rust runs on metal, rare tally marks and the odd bloody smear by "
+                    "a corpse. Never on doors, switches or signs; the same every time.",[](const Settings &d){return d.autoDetail!=0;}),
+                slider("auto_detail_marks_amount","Wall mark density",&s.autoDetailMarksAmount,0,2,0.1, // [personal]
+                    "How many wall marks there are.",[](const Settings &d){return d.autoDetail!=0&&d.autoDetailMarks!=0;}),
                 check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
                     "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue; wall marks: "
-                    "scrapes orange, claws sky blue, scuffs lime, bullet pocks white, cracks green (glowing pink), rust teal, smears crimson.",
+                    "scrapes orange to yellow, pink, lavender and pale cyan by shape, claws sky blue (burned navy), scuffs lime, bullet "
+                    "pocks white, cracks green (glowing pink), rust teal, smears crimson, tally marks blue, chipped paint mint, dents pink.",
                     [](const Settings &d){return d.autoDetail!=0;}),
                 check("detail_props","Detail props",&s.detailProps, // [personal]
                     "Small voxel objects generated from the map, the same every time: rubble and broken concrete at the foot of "
