@@ -106,7 +106,8 @@ struct Span {
     float keepA,keepB; // Clear of the ends (corners, switches and doors beside).
     WallClass cls;
     bool lower,upper,narrow,nearSpecial,nearDoor;
-    int marks=0;
+    int marks=0,allow=3; // marks on it, and how many its share of the budget allows
+    float gap=6;         // the least space between two of its marks
 };
 struct MapThing { int x,y,angle,type,flags; };
 
@@ -133,6 +134,9 @@ struct Builder {
     float dens; // Chance multiplier: strength scale (to 1.5) times the marks' own density.
     std::map<std::pair<int,int>,uint32_t> usedShapes; // (wall, kind) -> variants used there
     int theme=ADM_TECH_BASE;
+    // The map's mark budget (planBudget): about one mark per 320 units of
+    // eligible wall in a clean base, up to 2.5 times that in pure hell.
+    int totalCap=INT_MAX,total=0;float eligible=0,target=0;
 
     Builder(uint32_t s,float amount,float density,std::vector<AutoDetailRecord> &o):seed(s),out(o) {
         scale=std::clamp(amount/0.6f,0.0f,2.5f);
@@ -257,23 +261,21 @@ struct Builder {
         for(int i=0;i<numsectors;++i)sectorCap[i]=std::min(9,3+sectors[i].linecount/6);
     }
 
-    void findTheme(int lump) {
-        if(lump>=0&&gamemode!=commercial&&lumpinfo[lump].handle==lumpinfo[0].handle) {
-            char name[9]={};memcpy(name,lumpinfo[lump].name,8);
-            for(const AdMapTheme &m:adMapThemes)if(!strcmp(m.map,name)){theme=m.theme;return;}
-        }
-        // Elsewhere: by how much of the walls is hellish, by length.
-        float hell=0,all=0;
-        for(const Span &s:spans){all+=s.len;if(hellish(s.cls))hell+=s.len;}
-        float r=all>0?hell/all:0;
-        theme=r>=0.6f?ADM_HELL:r>=0.15f?ADM_CORRUPTED:ADM_TECH_BASE;
+    // The map's theme from the shared corruption gradient (corruption.cpp),
+    // by the mean over the walls' sectors, weighted by length.
+    void findTheme(int) {
+        float sum=0,all=0;
+        for(const Span &s:spans){all+=s.len;sum+=s.len*sectorCorruption(s.sector);}
+        float c=all>0?sum/all:0;
+        theme=c>=0.6f?ADM_HELL:c>=0.25f?ADM_CORRUPTED:ADM_TECH_BASE;
     }
     bool hellTheme() const {return theme!=ADM_TECH_BASE;}
+    bool hellTheme(int sector) const {return sectorCorruption(sector)>=0.25f;}
 
     // A mark at x0 (along the span from its start) and z0, w by h texels.
     // variant: the mark's shape and flags (world/wear.glsl), at most 255.
     bool place(int kind,Span &s,float x0,float z0,int w,int h,uint32_t own,float amount,bool fromTop=false,int variant=0) {
-        if(counts[kind]>=caps[kind]||s.texture<0||s.marks>=3)return false;
+        if(counts[kind]>=caps[kind]||s.texture<0||s.marks>=std::min(3,s.allow)||total>=totalCap)return false;
         // Records the shader can trust: a small box of whole texels on the wall.
         if(w<1||h<1||w>96||h>96||variant<0||variant>255||!std::isfinite(x0)||!std::isfinite(z0))return false;
         if(sectorMarks[s.sector]>=sectorCap[s.sector])return false;
@@ -282,12 +284,39 @@ struct Builder {
         if(z0<s.zlo||z0+h>s.zhi-(fromTop?0:1))return false;
         int key=s.line*2+s.side;
         for(const Placed &p:placed)
-            if(p.key==key&&x0<p.x1+6&&x0+w>p.x0-6&&z0<p.z1+6&&z0+h>p.z0-6)return false;
+            if(p.key==key&&((x0<p.x1+6&&x0+w>p.x0-6&&z0<p.z1+6&&z0+h>p.z0-6)||(x0<p.x1+s.gap&&x0+w>p.x0-s.gap)))return false;
         placed.push_back({key,x0,z0,x0+w,z0+h});
         usedShapes[{key,kind}]|=1u<<(variant&31);
-        ++counts[kind];++s.marks;++sectorMarks[s.sector];
+        ++counts[kind];++s.marks;++sectorMarks[s.sector];++total;
         out.push_back({s.sector,{(float)kind,(float)key,s.u0+x0,z0},{(float)w,(float)h,(float)((own&0xffffu)|((uint32_t)variant<<16)),std::min(amount*strength,1.0f)}});
         return true;
+    }
+    // The budget, from the shared corruption gradient (corruption.cpp) and
+    // the eligible wall length (spans below the ceiling joint, 32 units tall
+    // or more): each wall
+    // gets its share, len (1 + 1.5 C) / 320 times the marks amount, as a
+    // whole number of marks (the fraction by hash), spaced apart along it,
+    // so the marks spread over the map instead of clustering.
+    void planBudget(float density) {
+        float want=0;eligible=0;
+        for(size_t i=0;i<spans.size();++i) {
+            Span &s=spans[i];
+            if(s.upper||s.texture<0||s.zhi-s.zlo<32){s.allow=0;continue;} // steps and ledges are not walls
+            float share=s.len*(1+1.5f*sectorCorruption(s.sector))/320*density;
+            eligible+=s.len;want+=share;
+            s.allow=(int)std::floor(share+unitHash(seed^0x4f1bbcdcu,(uint32_t)i));
+            s.gap=std::max(6.0f,0.3f*s.len/std::max(1,s.allow));
+        }
+        target=want;totalCap=(int)std::lround(want);
+        // Kind caps follow the budget (the old fixed caps' mix, with slack),
+        // and the passes roll more often: the walls' shares do the limiting.
+        const int base[10]={44,30,44,30,32,32,12,5,30,22}; // MK_SCRAPE .. MK_DENT
+        for(int k=0;k<10;++k)caps[MK_SCRAPE+k]=std::max(2,(int)std::lround(totalCap*base[k]/281.0f*1.6f));
+        dens*=1.8f;
+        // A big room may hold as many as its walls' shares add up to.
+        std::vector<int> allowed(numsectors,0);
+        for(const Span &sp:spans)allowed[sp.sector]+=sp.allow;
+        for(int i=0;i<numsectors;++i)sectorCap[i]=std::max(sectorCap[i],allowed[i]);
     }
     // A shape not yet on this wall: the wanted one, else the next free of n.
     int freshShape(const Span &s,int kind,int shape,int n) {
@@ -375,7 +404,7 @@ struct Builder {
             if(unitHash(own,1)>=chance)continue;
             float r=unitHash(own,6);int shape;
             if(s.nearSpecial) shape=r<0.25f?SC_ARC:r<0.45f?SC_SHEEN:r<0.75f?SC_PARALLEL:r<0.9f?SC_GOUGE:SC_HATCH;
-            else if(hellTheme()) shape=r<0.2f?SC_PARALLEL:r<0.4f?SC_GOUGE:r<0.65f?SC_CHAOS:r<0.8f?SC_HATCH:SC_ZIGZAG;
+            else if(hellTheme(s.sector)) shape=r<0.2f?SC_PARALLEL:r<0.4f?SC_GOUGE:r<0.65f?SC_CHAOS:r<0.8f?SC_HATCH:SC_ZIGZAG;
             else shape=r<0.3f?SC_PARALLEL:r<0.5f?SC_GOUGE:r<0.65f?SC_CHAOS:r<0.78f?SC_HATCH:r<0.88f?SC_ZIGZAG:SC_SHEEN;
             shape=freshShape(s,MK_SCRAPE,shape,7);
             float floor=units(sectors[s.sector].floorheight),u2=unitHash(own,2),u3=unitHash(own,3);
@@ -390,7 +419,7 @@ struct Builder {
             default: w=12+(int)(u2*18);h=10+(int)(u3*8);
             }
             // Flags: 8 dark instead of bright, 16 deep (two texels), 32 rim below.
-            int flags=(unitHash(own,7)<(hellTheme()?0.5f:0.3f)?8:0)|(unitHash(own,8)<0.4f?16:0)|(unitHash(own,9)<0.5f?32:0);
+            int flags=(unitHash(own,7)<(hellTheme(s.sector)?0.5f:0.3f)?8:0)|(unitHash(own,8)<0.4f?16:0)|(unitHash(own,9)<0.5f?32:0);
             float x=s.keepA+unitHash(own,4)*std::max(s.len-s.keepA-s.keepB-w,0.0f);
             place(MK_SCRAPE,s,x,z,w,h,own,0.67f,false,shape|flags);
         }
@@ -437,7 +466,7 @@ struct Builder {
     // the end, 8 burned (hell walls), 16 rim on the left.
     int clawVariant(const Span &s,uint32_t own,bool big) {
         int strokes=big?2+(int)(unitHash(own,11)*1.99f):(int)(unitHash(own,11)*3.99f);
-        bool burned=hellTheme()&&hellish(s.cls)&&unitHash(own,12)<0.5f;
+        bool burned=hellTheme(s.sector)&&hellish(s.cls)&&unitHash(own,12)<0.5f;
         return strokes|(unitHash(own,13)<0.35f?4:0)|(burned?8:0)|(unitHash(own,14)<0.5f?16:0);
     }
     // Claws: by monster starts with claws, then a few in hellish rooms.
@@ -462,7 +491,7 @@ struct Builder {
         for(int i:order(0x3e1f00d5u)) {
             if(ambient>=(int)std::lround((theme==ADM_HELL?10:5)*dens))break;
             Span &s=spans[i];
-            if(s.upper||s.cls.cls==ADC_SKIN||!(hellish(s.cls)||s.narrow))continue;
+            if(s.upper||s.cls.cls==ADC_SKIN||!(hellish(s.cls)||s.narrow)||!hellTheme(s.sector))continue;
             uint32_t own=hash32(seed^(uint32_t)i*0x85ebca6bu^0x0c1a3b77u);
             if(unitHash(own,1)>=0.12f)continue;
             int v=clawVariant(s,own,false);
@@ -557,7 +586,7 @@ struct Builder {
             // From a corner of the wall: its top or its foot, at either end.
             bool top=unitHash(own,4)<0.6f,right=unitHash(own,5)<0.5f;
             float x=right?s.len-s.keepB-w:s.keepA,z=top?s.zhi-h:s.zlo;
-            bool glow=hellTheme()&&hot[s.sector]&&glowing<glowCap&&sectors[s.sector].lightlevel>=96&&
+            bool glow=hellTheme(s.sector)&&hot[s.sector]&&glowing<glowCap&&sectors[s.sector].lightlevel>=96&&
                       (s.cls.cls==ADC_HELL_STONE||s.cls.cls==ADC_ROCK||s.cls.cls==ADC_MARBLE)&&unitHash(own,6)<0.5f;
             uint32_t bits=(own&0xfff0u)|(top?1u:0u)|(right?2u:0u)|(glow?4u:0u);
             if(place(MK_CRACK,s,x,z,w,h,bits,0.8f,top)&&glow)++glowing;
@@ -617,8 +646,8 @@ std::vector<MapThing> mapThingsOf(int lump) {
 } // namespace
 
 // The dirt field's context per sector (world/wear.glsl dirtContext): level
-// (the setting, stronger in corrupted and hell rooms), theme from the
-// sector's own walls and the map, traffic from the special lines on its
+// (the setting, stronger the more corrupted), theme (tech, corrupted, hell)
+// from the shared corruption gradient (corruption.cpp), traffic from the special lines on its
 // edge, damp and heat from liquids beside it, a liquid floor, the map seed;
 // and kind 20 records for the wall sides the dirt leaves alone.
 void autoDetailDirt(uint32_t seed,int lump,float level,std::vector<float> &codes,std::vector<AutoDetailRecord> &out) {
@@ -626,9 +655,7 @@ void autoDetailDirt(uint32_t seed,int lump,float level,std::vector<float> &codes
     if(level<=0||numsectors<=0)return;
     std::vector<AutoDetailRecord> none;
     Builder b(seed,0.6f,1.0f,none);
-    b.findMovers();b.findSpans();b.findTheme(lump);
-    int mapTheme=b.theme==ADM_HELL||b.theme==ADM_FLESH?2:b.theme==ADM_CORRUPTED?1:0;
-    std::vector<float> hell(numsectors,0),all(numsectors,0);
+    b.findMovers();b.findSpans();
     std::vector<int> traffic(numsectors,0);
     std::vector<char> damp(numsectors,0),hot(numsectors,0);
     auto liquid=[](int s){return (size_t)s<sectorMist.size()&&sectorMist[s].liquid;};
@@ -650,7 +677,6 @@ void autoDetailDirt(uint32_t seed,int lump,float level,std::vector<float> &codes
                 if(t<=0)continue;
                 WallClass c=classify(t);
                 if(cleanTexture(c))clean=true;
-                all[s]+=len;if(hellish(c))hell[s]+=len;
             }
             if(clean)out.push_back({s,{20.0f,(float)(i*2+side),0,0},{0,0,0,0}});
         }
@@ -659,12 +685,10 @@ void autoDetailDirt(uint32_t seed,int lump,float level,std::vector<float> &codes
     size_t cleanSides=0;
     for(const AutoDetailRecord &r:out)cleanSides+=r.a[0]==20.0f;
     for(int s=0;s<numsectors;++s) {
-        float ratio=all[s]>0?hell[s]/all[s]:0;
-        int theme=ratio>=0.45f?2:ratio>=0.12f?1:0;
-        if(mapTheme==2)theme=std::max(theme,ratio>=0.2f?2:1);
-        else if(mapTheme==1)theme=std::max(theme,ratio>=0.3f?2:ratio>=0.05f?1:0);
+        float corruption=sectorCorruption(s);
+        int theme=corruption>=0.6f?2:corruption>=0.25f?1:0;
         if(liquid(s)){if(heat(s))hot[s]=1;else damp[s]=1;}
-        float l=std::clamp(level*(theme==2?1.7f:theme==1?1.35f:1.0f),0.0f,2.55f);
+        float l=std::clamp(level*(1+0.7f*corruption),0.0f,2.55f);
         uint32_t code=((seed&511u)<<15)|((uint32_t)std::min(traffic[s],3)<<13)|((uint32_t)hot[s]<<12)|((uint32_t)damp[s]<<11)|
                       ((uint32_t)liquid(s)<<10)|((uint32_t)theme<<8)|(uint32_t)std::lround(l*100);
         codes[s]=(float)code;
@@ -680,6 +704,7 @@ void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::
     b.findMovers();
     b.findSpans();
     b.findTheme(lump);
+    b.planBudget(std::clamp(density,0.0f,2.0f));
     std::vector<MapThing> things=mapThingsOf(lump);
     // Context first (it has the stronger claim on the caps), then the rest.
     b.blood(things);
@@ -690,7 +715,15 @@ void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::
     b.chipsAndDents();
     b.scuffs();
     b.rust();
+    // Walls still short of their share: the plain passes again, rolling more
+    // often, until the budget is nearly spent.
+    for(int round=0;round<4&&b.total<b.totalCap*0.92f;++round) {
+        b.dens*=1.7f;
+        b.scrapes();b.cracks();b.chipsAndDents();b.rust();b.scuffs();
+    }
     static const char *themes[]={"tech","corrupted","hell","flesh","stone"};
+    fprintf(stderr,"3D autodetail: wall mark budget %d (%.2f per 10 m of %.0f u eligible wall), placed %zu = %.2f per 10 m.\n",
+            b.totalCap,b.eligible>0?b.target*320/b.eligible:0.0f,b.eligible,out.size()-before,b.eligible>0?(out.size()-before)*320/b.eligible:0.0f);
     fprintf(stderr,"3D autodetail: %zu wall marks (%s; scrapes %d, claws %d, scuffs %d, bullets %d, cracks %d (%d glowing), rust %d, blood %d, tally %d, chips %d, dents %d) on %zu walls.\n",
             out.size()-before,themes[b.theme],b.counts[MK_SCRAPE],b.counts[MK_CLAW],b.counts[MK_SCUFF],b.counts[MK_BULLET],
             b.counts[MK_CRACK],b.glowing,b.counts[MK_RUST],b.counts[MK_BLOOD],b.counts[MK_TALLY],b.counts[MK_CHIP],b.counts[MK_DENT],b.spans.size());
