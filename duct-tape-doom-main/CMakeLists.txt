@@ -343,6 +343,7 @@ if(DOOM_BUILD_SDL)
         platform/scene3d/ground_relief.cpp
         platform/scene3d/detail_cards.cpp
         platform/scene3d/acid.cpp
+        platform/scene3d/infrastructure.cpp
         platform/scene3d/autodetail_marks.cpp
         platform/scene3d/weather.cpp
         platform/scene3d/windows.cpp

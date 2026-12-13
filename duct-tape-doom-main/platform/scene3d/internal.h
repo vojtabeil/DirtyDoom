@@ -716,6 +716,9 @@ struct ResearchSector { float score=0,burnt=0; };
 const std::vector<ResearchSector> &researchSectors();
 // research_clutter_amount, 0 when research_clutter is off.
 float researchClutterAmount();
+// [personal] infrastructure.cpp: procedural cables, conduits, pipes and ducts, and organic growths (resident map-lit geometry).
+void buildInfrastructure(const Uniforms &camera);
+void infrastructureShutdown();
 // [personal] autodetail_marks.cpp: wall marks (kinds 10-19) appended to the records.
 void autoDetailWallMarks(uint32_t seed,int lump,float amount,float density,std::vector<AutoDetailRecord> &out);
 // [personal] The dirt field's context per sector (and kind 20 clean walls); its code for the sector head.
