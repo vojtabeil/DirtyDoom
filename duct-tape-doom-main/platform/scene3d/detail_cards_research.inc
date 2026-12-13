@@ -17,10 +17,6 @@ float episodeResearch() {
     if(gamemode==commercial)return 0.7f;
     switch(gameepisode){case 1:return 1.0f;case 2:return 0.55f;case 3:return 0.12f;case 4:return 0.3f;default:return 0.5f;}
 }
-float episodeBurnt() {
-    if(gamemode==commercial)return 0.1f;
-    return gameepisode==3?0.7f:gameepisode==4?0.45f:0.0f;
-}
 const std::vector<ResearchSector> &computeResearch() {
     if(researchLevel==r_levelserial&&researchCache.size()==(size_t)numsectors)return researchCache;
     researchLevel=r_levelserial;
@@ -85,7 +81,7 @@ const std::vector<ResearchSector> &computeResearch() {
         sum[a]+=raw[b]*length;burntSum[a]+=burnt[b]*length;weight[a]+=length;
         sum[b]+=raw[a]*length;burntSum[b]+=burnt[a]*length;weight[b]+=length;
     }
-    float episode=episodeResearch(),episodeFire=episodeBurnt();
+    float episode=episodeResearch();
     for(int s=0;s<n;++s) {
         float smooth=weight[s]>0?0.55f*raw[s]+0.45f*sum[s]/weight[s]:raw[s];
         float fire=weight[s]>0?0.55f*burnt[s]+0.45f*burntSum[s]/weight[s]:burnt[s];
@@ -95,7 +91,10 @@ const std::vector<ResearchSector> &computeResearch() {
         else if(w*h>1100.0f*1100.0f)size=0.5f; // a hangar or a yard
         ResearchSector &out=researchCache[s];
         out.score=sectors[s].ceilingpic==skyflatnum?0:std::clamp(smooth*episode*size,0.0f,1.0f);
-        out.burnt=std::clamp(fire+episodeFire,0.0f,1.0f);
+        // Burnt by the shared corruption gradient (corruption.cpp), more where
+        // hell is stone and fire than flesh, and by the room's own hell walls.
+        float corruption=std::clamp((sectorCorruption(s)-0.25f)*1.6f,0.0f,1.0f)*(sectorHellKind(s)?0.75f:1.0f);
+        out.burnt=std::clamp(std::max(corruption,fire),0.0f,1.0f);
     }
     return researchCache;
 }

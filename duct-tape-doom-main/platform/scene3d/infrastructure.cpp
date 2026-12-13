@@ -25,9 +25,8 @@
    sky, moving sectors and keys, keeps 80 units of headroom over every floor
    it passes and never crosses another run. More in corridors and machine
    rooms.
-   Growths (E2 corrupted areas, E3, E4; by a local corruption estimate,
-   corruptionEstimate, kept in one function so a shared gradient can replace
-   it): meandering, tapering, branching tendrils of flesh and sinew creeping
+   Growths (E2 corrupted areas, E3, E4; by the shared corruption gradient,
+   sectorCorruption in corruption.cpp): meandering, tapering, branching tendrils of flesh and sinew creeping
    out of the wall/ceiling joint with bulbous nodes, tendrils wrapping round
    pipes and ducts in mixed zones (hell overtaking the base), spilling from
    duct grilles and pipe ends, and hanging from corrupted ceilings.
@@ -539,20 +538,8 @@ struct Builder {
     int counts[8]={},fails[8]={},crossFails[5]={};float lengths[8]={};int crossings=0,tendrils=0,wraps=0,hanging=0,nodes=0,spills=0,broken=0,valves=0,boxes=0;float tendrilLength=0;
     Emitter e;
 
-    // ---- Corruption: one estimate per sector, replaceable by a shared gradient.
-    // Episode base, the hell/flesh share of the sector's and its neighbours'
-    // textures, and nearness to lava, blood and pentagram floors.
-    std::vector<float> hellShare;std::vector<Point> centres;std::vector<int> sources;
-    float episodeBase() const {
-        if(gamemode==commercial)return gamemap<=11?0.05f:gamemap<=20?0.4f:0.45f;
-        switch(gameepisode){case 1:return 0.0f;case 2:return 0.15f;case 3:return 0.4f;default:return 0.45f;}
-    }
-    float corruptionEstimate(int s) const {
-        float near=1e9f;
-        for(int src:sources)near=std::min(near,std::hypot(centres[src].x-centres[s].x,centres[src].y-centres[s].y));
-        float proximity=near<1e8f?0.35f*std::max(0.0f,1-near/768):0;
-        return std::clamp(episodeBase()+0.9f*hellShare[s]+proximity,0.0f,1.0f);
-    }
+    // ---- Corruption: the shared gradient (corruption.cpp).
+    float corruptionEstimate(int s) const {return sectorCorruption(s);}
     // How much organic growth a sector gets (0-1, before the amount).
     float growthAt(int s) const {
         if(!growth)return 0;
@@ -631,18 +618,9 @@ struct Builder {
                 faces.push_back(f);
             }
         }
-        sources.clear();
         for(int s=0;s<numsectors;++s) {
             InfraClass fl=flatInfo(sectors[s].floorpic),ce=flatInfo(sectors[s].ceilingpic);
             vote(s,fl.cls,2);vote(s,ce.cls,2);
-            if(fl.cls=='V'||fl.cls=='B'||(fl.flags&2)||(fl.cls=='E'&&gamemode!=commercial&&gameepisode>=2))sources.push_back(s);
-        }
-        // Sector centres from their floor leaves.
-        centres.assign(numsectors,{0,0});
-        for(int s=0;s<numsectors;++s) {
-            float x=0,y=0,n=0;
-            if((size_t)s<sectorFloors.size())for(int leaf:sectorFloors[s]){const auto &b=floorBounds[leaf];x+=(b[0]+b[2])*0.5f;y+=(b[1]+b[3])*0.5f;n+=1;}
-            if(n>0)centres[s]={x/n,y/n};
         }
         // Neighbours: smoothing over the sectors sharing a line.
         std::vector<std::vector<int>> neighbours(numsectors);
@@ -652,7 +630,7 @@ struct Builder {
         }
         std::array<float,6> mapTotal{};
         for(const auto &v:votes)for(int k=0;k<6;++k)mapTotal[k]+=v[k];
-        tech.assign(numsectors,0);hellShare.assign(numsectors,0);machine.assign(numsectors,0);
+        tech.assign(numsectors,0);machine.assign(numsectors,0);
         for(int s=0;s<numsectors;++s) {
             std::array<float,6> v=votes[s];
             for(int o:neighbours[s])for(int k=0;k<6;++k)v[k]+=votes[o][k]*0.4f/std::max<size_t>(1,neighbours[s].size()/2);
@@ -660,7 +638,6 @@ struct Builder {
             // Pulled a little toward the whole map's mix.
             auto share=[&](float a,float m){return (a+m/mapSum*3)/(sum+3);};
             tech[s]=share(v[0]+v[1],mapTotal[0]+mapTotal[1]);
-            hellShare[s]=share(v[3]+v[4],mapTotal[3]+mapTotal[4]);
             machine[s]=std::clamp(v[5]/(sum+2),0.0f,1.0f);
         }
         corrupt.assign(numsectors,0);

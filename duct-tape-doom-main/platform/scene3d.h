@@ -158,6 +158,7 @@ struct Settings {
     float autoDetailMarksAmount=1.0f; // [personal] How many wall marks (0-2).
     float dirtAmount=1.0f; // [personal] The dirt field: grime, stains and filth everywhere (0-2).
     int autoDetailDebug=0; // [personal] Paint generated wear in loud colours to check placement.
+    int corruptionDebug=0; // [personal] With autoDetailDebug: paint floors by the corruption gradient and list it on stderr (-corruptiondebug).
     int detailProps=1; // [personal] Small static voxel props generated from the map: rubble, bones, candles, tech bits, flesh, stalagmite stumps.
     float detailPropsAmount=1.0f; // [personal] Their density (0-3, 1 subtle).
     int detailCards=1; // [personal] Detail cards: cobwebs, cables, chains, floor debris, posters and hazard stripes placed from the map.

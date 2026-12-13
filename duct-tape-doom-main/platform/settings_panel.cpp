@@ -446,6 +446,10 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "scrapes orange to yellow, pink, lavender and pale cyan by shape, claws sky blue (burned navy), scuffs lime, bullet "
                     "pocks white, cracks green (glowing pink), rust teal, smears crimson, tally marks blue, chipped paint mint, dents pink.",
                     [](const Settings &d){return d.autoDetail!=0;}),
+                check("corruption_debug","Show corruption gradient (debug)",&s.corruptionDebug, // [personal]
+                    "With generated wear debug on: paint every floor by how far hell has eaten into it (green clean, yellow half, red "
+                    "pure hell; stripes stone and fire, dots flesh), with arrows toward where it comes from, and list each sector's "
+                    "values on the log.",[](const Settings &d){return d.autoDetailDebug!=0;}),
                 check("detail_props","Detail props",&s.detailProps, // [personal]
                     "Small voxel objects generated from the map, the same every time: rubble and broken concrete at the foot of "
                     "walls and in corners, bones and skulls in hell, candles by altars and pentagrams, bolts, cans and cable by "

@@ -560,7 +560,9 @@ struct Builder {
     std::vector<Keep> keeps;std::vector<int> specialLines;
     std::array<int,K_COUNT> counts{};size_t cap=0,researchCap=0,researchPlaced=0;std::array<int,7> fails{};
 
-    float hellAt(int sector) const {return std::clamp(0.45f*mapHell+0.55f*sectorHell[sector],0.0f,1.0f);}
+    // The hell share of an area, from the shared corruption gradient
+    // (corruption.cpp): nothing in a clean base, 1 from C 0.9 up.
+    float hellAt(int sector) const {return std::clamp((sectorCorruption(sector)-0.15f)/0.75f,0.0f,1.0f);}
     int colorFor(Rgb c) {
         // Bucket the surface colour (4 levels a channel), keeping the model count small.
         auto q=[](float v){return (std::clamp((int)(v*4),0,3)*2+1)/8.0f;};
@@ -669,7 +671,8 @@ void build() {
         if(floor.cat==CAT_TECH){tech[i]+=128;mapTechSum+=128;}
         b.sectorHell[i]=hell[i]/(hell[i]+tech[i]+32);
     }
-    b.mapHell=mapHellSum/(mapHellSum+mapTechSum+1);
+    b.mapHell=0; // for the log: the mean of hellAt (the shared gradient)
+    for(int i=0;i<numsectors;++i)b.mapHell+=b.hellAt(i)/numsectors;
     // Keep-clear zones from the map's things.
     std::unordered_map<int,int> byEd;
     for(int i=0;i<NUMMOBJTYPES;++i)if(mobjinfo[i].doomednum>0)byEd[mobjinfo[i].doomednum]=i;

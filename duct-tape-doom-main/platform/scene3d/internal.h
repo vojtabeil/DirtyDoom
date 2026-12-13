@@ -690,6 +690,16 @@ void autoDetailShutdown();
 // sectorCorruption: 0 clean base .. 1 pure hell. sectorHellKind: 0 stone/fire, 1 flesh.
 float sectorCorruption(int sector);
 int sectorHellKind(int sector);
+// Additions: the flesh-growth layer m = smoothstep(0.35, 0.9, C) (0 in E1
+// away from teleporters); the source this sector's corruption comes from
+// (its point, and the unit direction from the sector's centre toward it;
+// false when there is none or the sector is the source); a per-point value
+// that rises a little across a room toward its source (sector -1: looked up).
+float sectorFleshGrowth(int sector);
+bool sectorCorruptionSource(int sector,float &x,float &y);
+bool sectorCorruptionDir(int sector,float &dx,float &dy);
+float pointCorruption(float x,float y,int sector=-1);
+void buildCorruptionDebug(const Uniforms &camera); // -corruptiondebug / corruption_debug with auto_detail_debug
 void corruptionShutdown();
 // [personal] Detail props (detail_props.cpp): small static voxel objects placed
 // from the map; their instances join voxelDraws each frame, their meshes are

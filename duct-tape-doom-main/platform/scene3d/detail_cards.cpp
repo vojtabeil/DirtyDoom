@@ -614,6 +614,12 @@ void build() {
     for(int s=0;s<numsectors;++s) {
         float local=votes[s][0]+votes[s][1]+votes[s][2];
         for(int k=0;k<3;++k)theme[s][k]=(votes[s][k]+mapShare[k]*4)/(local+4);
+        // The hell share from the shared corruption gradient (corruption.cpp);
+        // tech and stone keep their voted ratio in the rest.
+        float hell=std::clamp((sectorCorruption(s)-0.15f)/0.7f,0.0f,1.0f),rest=theme[s][0]+theme[s][2];
+        theme[s][1]=hell;
+        if(rest>0){theme[s][0]*=(1-hell)/rest;theme[s][2]*=(1-hell)/rest;}
+        else theme[s][2]=1-hell;
     }
     std::vector<std::pair<Point,Point>> guarded;
     for(const Edge &e:edges)if(e.protectedWall)guarded.push_back({e.a,e.b});
