@@ -338,6 +338,7 @@ void main() {
         if(damp>0.0) color.rgb*=mix(vec3(1),vec3(0.55)*mix(vec3(1),stain,0.25),damp);
     }
     color.rgb=applyWear(color.rgb,wear,emission);
+    illumination=max(illumination,vec3(markGlow*0.9)); // [personal] glowing wall cracks: bright, no light cast
     // Quantize illumination rather than albedo: the artwork keeps its colors.
     // Use shared luminance steps to avoid colored bands around moving lights.
     if(c.style.x>0.0&&c.effects.z==0.0&&(vMode&MODE_SOFT)==0u) {

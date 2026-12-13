@@ -414,8 +414,13 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "blood under corpses and a few puddles, generated from the map itself and the same every time."),
                 slider("auto_detail_amount","Generated wear strength",&s.autoDetailAmount,0,1.5,0.05,
                     "How strong the generated wear is.",[](const Settings &d){return d.autoDetail!=0;}),
+                check("auto_detail_marks","Generated wall marks",&s.autoDetailMarks, // [personal]
+                    "A few marks of use and fighting on the walls: scrapes by doors and lifts, claw marks by demons, boot scuffs "
+                    "in corridors, bullet pocks where soldiers stood, cracks in stone, rust runs on metal and the odd bloody smear "
+                    "by a corpse. Never on doors, switches or signs; the same every time.",[](const Settings &d){return d.autoDetail!=0;}),
                 check("auto_detail_debug","Show generated wear (debug)",&s.autoDetailDebug,
-                    "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue.",
+                    "Paint generated wear in loud colours: grime magenta, waterlines cyan, soot yellow, blood red, puddles blue; wall marks: "
+                    "scrapes orange, claws sky blue, scuffs lime, bullet pocks white, cracks green (glowing pink), rust teal, smears crimson.",
                     [](const Settings &d){return d.autoDetail!=0;}),
                 check("detail_props","Detail props",&s.detailProps, // [personal]
                     "Small voxel objects generated from the map, the same every time: rubble and broken concrete at the foot of "

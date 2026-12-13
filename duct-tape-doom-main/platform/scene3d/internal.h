@@ -696,6 +696,8 @@ void detailPropsShutdown();
 // [personal] detail_cards.cpp: deterministic visual cards (cobwebs, cables, chains, debris, posters, stripes).
 void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();
+// [personal] autodetail_marks.cpp: wall marks (kinds 10-16) appended to the records.
+void autoDetailWallMarks(uint32_t seed,int lump,float amount,std::vector<AutoDetailRecord> &out);
 
 // exposure.cpp
 void exposureShutdown();
