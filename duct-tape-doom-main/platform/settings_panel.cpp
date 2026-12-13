@@ -439,6 +439,16 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "stripes by hazards. Never at doors, switches or pickups. The wear debug option paints them in loud colours."),
                 slider("detail_cards_amount","Detail cards amount",&s.detailCardsAmount,0,1.5,0.05,
                     "How many detail cards: 0.5 is subtle.",[](const Settings &d){return d.detailCards!=0;}),
+                check("acid_spills","Acid spills",&s.acidSpills, // [personal]
+                    "Under some explosive barrels the acid has leaked out and run off to one side: a small dark green puddle "
+                    "with a dried crust, thin runs and a few faintly glowing texels; under others a corroded ring. The same "
+                    "every time, never on doors, lifts or pickups. They stay as dry stains once the barrel explodes."),
+                slider("acid_amount","Acid amount",&s.acidAmount,0,1.5,0.05, // [personal]
+                    "How many barrels have leaked, and how many have acid dripping on them: 0.5 is moderate.",
+                    [](const Settings &d){return d.acidSpills!=0||d.acidDrips!=0;}),
+                check("acid_drips","Acid drips",&s.acidDrips, // [personal]
+                    "A few barrels under a low ceiling have acid dripping on them from a corroded spot above: now and then "
+                    "a green drop swells, falls and splashes on the barrel's top."),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},
