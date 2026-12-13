@@ -736,6 +736,19 @@ void filthShutdown();
 void buildSteam(const Uniforms &camera);
 void steamLights(const Uniforms &camera);
 void steamShutdown();
+// [personal] infrastructure.cpp: candidate drip points of the built runs
+// (pipe joints, valves, wall elbows, duct seams and broken ends, growth nodes
+// and hanging tendril tips): position of the drop's start, the lowest z of
+// the run (clearFrom), the chunk it belongs to (hidden once a crater reaches
+// it), and for wall-mounted ones the wall (line, side, along, foot point).
+// serial changes whenever the runs are rebuilt.
+enum { DRIP_PIPE_FLANGE,DRIP_PIPE_VALVE,DRIP_PIPE_ELBOW,DRIP_DUCT_SEAM,DRIP_DUCT_BROKEN,DRIP_GROWTH_NODE,DRIP_GROWTH_TIP,DRIP_KINDS };
+struct InfraDripPoint { float x,y,z,clearFrom,size,along,wallX,wallY;int kind,sector,chunk,face,line,side,finish; };
+const std::vector<InfraDripPoint> &infrastructureDripPoints(unsigned &serial);
+bool infrastructureChunkHidden(int chunk);
+// [personal] pipe_drips.cpp: drips and puddles under some of those points.
+void buildPipeDrips(const Uniforms &camera);
+void pipeDripsShutdown();
 // [personal] Research clutter (detail_cards.cpp builds the context, cards and
 // props both use it): per sector, how much a lab or office it is (0-1, the
 // episode's share included; 0 outdoors) and how burnt (hell, E3/E4). Cached per level.

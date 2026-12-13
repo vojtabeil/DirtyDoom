@@ -543,6 +543,14 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "How much flesh there is; 1 is clearly visible in the later episodes.",[](const Settings &d){return d.fleshProps!=0;}),
                 check("flesh_pulse_props","Breathing flesh",&s.fleshPulseProps, // [personal]
                     "The large flesh masses and sacs swell and flush slowly, as if breathing.",[](const Settings &d){return d.fleshProps!=0;}),
+                check("pipe_drips","Dripping pipes",&s.pipeDrips, // [personal]
+                    "Some pipe joints, valves, duct seams and broken duct ends leak: now and then a drop swells, falls and "
+                    "splashes into a small puddle beneath, a few leak faster. Clean water, rusty water or oil in the base, acid "
+                    "where hell creeps in, then ichor, blood, bile and pus deeper in hell. Only to look at; never on doors, lifts, "
+                    "liquids or near pickups. The wear debug option paints them in loud colours.",
+                    [](const Settings &d){return d.infrastructure!=0||d.organicGrowth!=0;}),
+                slider("pipe_drips_amount","Dripping pipes amount",&s.pipeDripsAmount,0,2,0.1,
+                    "How many sources drip; 1 is a few per tech area.",[](const Settings &d){return d.pipeDrips!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},

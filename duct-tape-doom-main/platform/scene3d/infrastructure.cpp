@@ -384,6 +384,9 @@ struct Chunk {
 std::vector<Chunk> chunks;
 std::vector<BakeRef> bakeRefs;
 unsigned builtLevel=~0u;int builtKey=-1;unsigned bakeKey=~0u,hiddenRevision=~0u;
+// [personal] pipe drips: candidate drip points recorded while building (no
+// rng use, so placement is unchanged), read by pipe_drips.cpp.
+std::vector<InfraDripPoint> dripPoints;unsigned dripSerial=0;
 
 struct Emitter {
     Chunk chunk;int sector=0,ref=-1;bool open=false;
@@ -537,6 +540,19 @@ struct Builder {
     std::vector<Run> runs;
     int counts[8]={},fails[8]={},crossFails[5]={};float lengths[8]={};int crossings=0,tendrils=0,wraps=0,hanging=0,nodes=0,spills=0,broken=0,valves=0,boxes=0;float tendrilLength=0;
     Emitter e;
+    // [personal] pipe drips: a candidate drip point in the open chunk; face -1
+    // when not mounted on a wall. No rng use.
+    void dripPoint(int kind,V3 p,float clearFrom,int face,float size,int finish) {
+        InfraDripPoint d{};
+        d.x=p.x;d.y=p.y;d.z=p.z;d.clearFrom=clearFrom;d.kind=kind;d.size=size;d.finish=finish;
+        d.chunk=(int)chunks.size();d.sector=e.sector;d.face=face;d.line=-1;
+        if(face>=0&&face<(int)faces.size()) {
+            const Face &f=faces[face];
+            d.along=std::clamp((p.x-f.a.x)*f.d.x+(p.y-f.a.y)*f.d.y,0.0f,f.length);
+            d.line=f.line;d.side=f.side;d.wallX=f.a.x+f.d.x*d.along;d.wallY=f.a.y+f.d.y*d.along;
+        }
+        dripPoints.push_back(d);
+    }
 
     // ---- Corruption: the shared gradient (corruption.cpp).
     float corruptionEstimate(int s) const {return sectorCorruption(s);}
@@ -904,6 +920,7 @@ struct Builder {
             for(float t=gap*0.5f;t<len;t+=gap) {
                 V3 c=a+dir*t;V3 side=normalized(cross(worldUp,dir));
                 e.box(MT_BRACKET,c,dir*1.0f,side*(w*0.5f+0.5f),worldUp*(h*0.5f+0.5f));
+                dripPoint(DRIP_DUCT_SEAM,{c.x,c.y,z0-0.5f},z0,p.faces[std::min<size_t>(leg,legs-1)],w,0); // [personal] pipe drips
             }
             // A grille on the room side now and then.
             if(len>24&&rng.chance(0.3f)) {
@@ -926,6 +943,7 @@ struct Builder {
                     V3 c0=b+d*2,c1=c0+down*40;
                     e.prism(MT_DUCT,c0,c1,profile,true,worldUp);
                     e.cap(MT_DARK,c1,down,rectangle(w*0.5f-0.5f,h*0.5f-0.5f),worldUp);
+                    dripPoint(DRIP_DUCT_BROKEN,{c1.x,c1.y,c1.z-h*0.5f},c1.z-h*0.5f,-1,w,0); // [personal] pipe drips
                     // Loose cables hanging from the break.
                     for(int k=0;k<2;++k) {
                         V3 top=c1+at(fl.n,0)*((k-0.5f)*w*0.4f)-worldUp*(h*0.3f);
@@ -1058,7 +1076,11 @@ struct Builder {
                     // Flanges.
                     float plen=length(b-a);
                     for(float t=std::fmod(flangeGap-std::fmod(len*t0,flangeGap),flangeGap);t<plen;t+=flangeGap)
-                        if(t>4&&t<plen-4)e.prism(MT_BRACKET,a+dir*(t-1.2f),a+dir*(t+1.2f),octagon(radii[k]+0.8f,sides),true,nIn);
+                        if(t>4&&t<plen-4) {
+                            e.prism(MT_BRACKET,a+dir*(t-1.2f),a+dir*(t+1.2f),octagon(radii[k]+0.8f,sides),true,nIn);
+                            V3 j=a+dir*t; // [personal] pipe drips: joints of the lowest pipe
+                            if(k==count-1)dripPoint(DRIP_PIPE_FLANGE,{j.x,j.y,j.z-radii[k]-0.8f},z0,p.faces[std::min<size_t>(leg,legs-1)],radii[k],mats[k]==MT_RUST||mats[k]==MT_COPPER);
+                        }
                     // A valve on the top pipe now and then.
                     if(k==0&&plen>40&&rng.chance(0.12f)) {
                         V3 c=a+dir*rng.range(12,plen-12);
@@ -1071,6 +1093,7 @@ struct Builder {
                         }
                         e.box(MT_VALVE,out,dir*ring,worldUp*0.5f,nIn*0.5f);
                         ++valves;
+                        dripPoint(DRIP_PIPE_VALVE,{out.x,out.y,out.z-ring-0.6f},z0,p.faces[std::min<size_t>(leg,legs-1)],radii[k],mats[k]==MT_RUST||mats[k]==MT_COPPER); // [personal] pipe drips
                     }
                 }
                 // Brackets and a wall strap holding the stack.
@@ -1107,6 +1130,7 @@ struct Builder {
                             V3 bend=end+outward*radii[k]*0.0f;
                             e.prism(mats[k],bend+en*radii[k],bend-en*(2+radii[k]+1),octagon(radii[k],sides),true,along);
                             e.prism(MT_BRACKET,end-en*(2+radii[k]-0.6f),end-en*(2+radii[k]+0.4f),octagon(radii[k]+1.8f,sides),true,along);
+                            if(k==count-1)dripPoint(DRIP_PIPE_ELBOW,{end.x,end.y,end.z-radii[k]},z0,p.faces[which==0?0:legs-1],radii[k],mats[k]==MT_RUST||mats[k]==MT_COPPER); // [personal] pipe drips
                             if(k==0)pipeEnds.push_back({p.faces[which==0?0:legs-1],which==0?p.s0[0]:p.s1[legs-1],heights[k],{end.x-en.x*(2+radii[k]),end.y-en.y*(2+radii[k])}});
                         }
                     }
@@ -1318,10 +1342,12 @@ struct Builder {
             e.begin(CK_GROWTH);legContext(p,(size_t)legOf[c0]);
             std::vector<V3> sub(pts.begin()+c0,pts.begin()+c1+1);std::vector<float> rsub(rs.begin()+c0,rs.begin()+c1+1);
             tendrilTube(mat,sub,rsub);
-            if(c0==0){e.blob(MT_NODE,pts[0],r0*1.7f,rng.next(),at(faces[p.faces[0]].n,0),0.6f);++nodes;}
+            if(c0==0){e.blob(MT_NODE,pts[0],r0*1.7f,rng.next(),at(faces[p.faces[0]].n,0),0.6f);++nodes;
+                dripPoint(DRIP_GROWTH_NODE,pts[0]-worldUp*(r0*1.2f),pts[0].z-r0*1.7f,p.faces[0],r0,0);} // [personal] pipe drips
             // Nodes and branches along this stretch.
             for(size_t i=c0+2;i<c1;++i) {
-                if(rng.chance(0.06f*(0.5f+g))){e.blob(MT_NODE,pts[i],rs[i]*1.6f+1.2f,rng.next(),at(faces[p.faces[std::min<size_t>(legOf[i],p.faces.size()-1)]].n,0),0.7f);++nodes;}
+                if(rng.chance(0.06f*(0.5f+g))){e.blob(MT_NODE,pts[i],rs[i]*1.6f+1.2f,rng.next(),at(faces[p.faces[std::min<size_t>(legOf[i],p.faces.size()-1)]].n,0),0.7f);++nodes;
+                    dripPoint(DRIP_GROWTH_NODE,pts[i]-worldUp*(rs[i]*1.3f+1.0f),pts[i].z-rs[i]*1.6f-1.2f,p.faces[std::min<size_t>(legOf[i],p.faces.size()-1)],rs[i],0);} // [personal] pipe drips
                 if(rs[i]>1.2f&&rng.chance(0.05f*(0.5f+g))) {
                     const Face &lf=faces[p.faces[std::min<size_t>(legOf[i],p.faces.size()-1)]];
                     float dirAlong=rng.chance(0.5f)?1.0f:-1.0f,angle=rng.range(0.6f,1.3f),len=rng.range(14,48);
@@ -1385,6 +1411,7 @@ struct Builder {
         tendrilTube(rng.chance(0.5f)?MT_FLESH:MT_SINEW,pts,rs);
         e.blob(MT_NODE,top,r0*2.2f,rng.next(),worldUp,0.45f);++nodes;
         if(rng.chance(0.4f)){e.blob(MT_NODE,pts.back(),1.4f,rng.next());++nodes;}
+        dripPoint(DRIP_GROWTH_TIP,pts.back()-worldUp*(rs.back()+0.5f),pts.back().z,-1,r0,0); // [personal] pipe drips
         e.check(top+worldUp*1.0f);
         e.end();
         ++hanging;
@@ -1508,12 +1535,19 @@ int settingsKey() {
 }
 void build() {
     chunks.clear();bakeRefs.clear();bakeKey=~0u;hiddenRevision=~0u;
+    dripPoints.clear();++dripSerial; // [personal] pipe drips
     if((!settings.infrastructure&&!settings.organicGrowth)||numsectors<=0)return;
     Builder b;
     b.amount=settings.infrastructure?std::clamp(settings.infrastructureAmount,0.0f,2.0f):0;
     b.growth=settings.organicGrowth!=0;b.growthAmount=std::clamp(settings.organicGrowthAmount,0.0f,2.0f);
     uint64_t start=SDL_GetTicksNS();
     b.build();
+    // [personal] pipe drips: keep wall-mounted candidates with nothing else
+    // on their wall below them (drops would fall through it).
+    dripPoints.erase(std::remove_if(dripPoints.begin(),dripPoints.end(),[&](const InfraDripPoint &d) {
+        if(d.chunk<0||d.chunk>=(int)chunks.size())return true;
+        return d.face>=0&&!b.freeOn(d.face,d.along-4,d.along+4,b.faces[d.face].floor-1,d.clearFrom-5);  // freeOn pads by 2: stay clear of the run itself
+    }),dripPoints.end());
     size_t vertices=0;for(const Chunk &c:chunks)for(const Part &p:c.parts)vertices+=p.vertices.size();
     float mapCorrupt=0;for(float c:b.corrupt)mapCorrupt+=c;mapCorrupt/=std::max(1,numsectors);
     if(M_CheckParm((char*)"-infrastructurelog")) {
@@ -1558,6 +1592,10 @@ void refreshHidden() {
     }
 }
 } // namespace
+
+// [personal] pipe drips: read-only queries for pipe_drips.cpp.
+const std::vector<InfraDripPoint> &infrastructureDripPoints(unsigned &serial) {serial=dripSerial;return dripPoints;}
+bool infrastructureChunkHidden(int chunk) {return chunk<0||chunk>=(int)chunks.size()||chunks[chunk].hidden;}
 
 void buildInfrastructure(const Uniforms &camera) {
     if((!settings.infrastructure&&!settings.organicGrowth)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||numsectors<=0||SV_Scene())return;
@@ -1613,7 +1651,7 @@ void buildInfrastructure(const Uniforms &camera) {
     if(profileFrom&&gametic%35==0)fprintf(stderr,"Infrastructure: %zu of %zu chunks, %zu vertices, %.3f ms\n",drawn,chunks.size(),emitted,(SDL_GetTicksNS()-profileFrom)/1e6);
 }
 void infrastructureShutdown() {
-    chunks.clear();bakeRefs.clear();nearestCache.clear();
+    chunks.clear();bakeRefs.clear();nearestCache.clear();dripPoints.clear();++dripSerial; // [personal] pipe drips
     builtLevel=~0u;builtKey=-1;bakeKey=~0u;hiddenRevision=~0u;
 }
 } // namespace doom3d

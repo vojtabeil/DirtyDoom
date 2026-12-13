@@ -358,6 +358,7 @@ if(DOOM_BUILD_SDL)
         platform/scene3d/acid.cpp
         platform/scene3d/bile.cpp
         platform/scene3d/steam.cpp
+        platform/scene3d/pipe_drips.cpp
         platform/scene3d/infrastructure.cpp
         platform/scene3d/autodetail_marks.cpp
         platform/scene3d/weather.cpp
