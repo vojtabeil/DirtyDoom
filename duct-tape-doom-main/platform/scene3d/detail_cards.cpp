@@ -392,8 +392,8 @@ Canvas makePoster(int v,uint32_t seed) {
         else if(y==29&&x>=2&&x<=21)color=accent;                            // footer rule
         c.put(x,y,idx(color));
     }
-    // A pictogram from blocks: a warning triangle, a ring or an arrow.
-    int kind=int(hash32(seed^0x55u)%3);
+    // A pictogram from blocks: a warning triangle or a ring. [personal] No arrows: they could read as route hints.
+    int kind=int(hash32(seed^0x55u)%2);
     for(int y=8;y<20;++y)for(int x=5;x<19;++x) {
         float dx=x+0.5f-12,dy=y+0.5f-14;bool on=false,fill=false;
         if(kind==0){float half=(y-8)*0.58f;on=std::abs(dx)<=half+0.5f&&std::abs(dx)>=half-1.0f;on=on||y==19;fill=std::abs(dx)<half-1.0f&&y<19;}
