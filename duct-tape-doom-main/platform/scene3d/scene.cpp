@@ -40,6 +40,7 @@ extern int r_modernhud;
 extern int st_helmet_style;
 int I_Render3DPeekOrigin(mobj_t*,fixed_t*,fixed_t*,fixed_t*);
 #include "../audio/sound_options.h"
+#include "../audio/dynmusic/dynmusic.h"
 #include "../../linuxdoom-1.10/p_local.h"
 }
 #include "../settings_panel.h"
@@ -232,6 +233,7 @@ void applySettings() {
     I_SetAtmosphereExtras(settings.hiddenMachinery,settings.adjacentReverb);
     I_AmbienceShowGlass(settings.accelerated&&settings.windowGlass);
     I_SetMusicDevice(settings.musicDevice);
+    DynMusic_Configure(settings.musicMode,settings.dynamicMusicVolume,settings.dynamicMusicSensitivity);
     // The authored episode's mood is baked into the sun, lamps, bounce and
     // sky light (levelMood): switching it re-bakes them all.
     static int bakedAuthored=-1;
@@ -724,6 +726,9 @@ static int renderFramesTaken=0;
 bool renderCheckDue() {
     int after=renderArg("-rendertic",10)+renderFramesTaken*std::max(1,renderArg("-renderevery",1));
     bool due=M_CheckParm((char*)"-rendercheck")&&worldPending&&gametic>after;
+    // [personal] -rendersoundmenu: open F4 at the Sound tab's music options once, for screenshots
+    static bool soundMenuShown=false;
+    if(!soundMenuShown&&M_CheckParm((char*)"-rendersoundmenu")&&worldPending&&gametic>after&&!I_Render3DSettingsOpen()){soundMenuShown=true;I_Render3DSettingsMenu();}
     if(due&&M_CheckParm((char*)"-video")&&videoPlayer::status().find("Cannot play")==std::string::npos&&videoPlayer::progress().seconds<.15)return false;
     if(due&&M_CheckParm((char*)"-rendermainmenu")&&!menuactive){M_StartControlPanel();return false;}
     if(due&&M_CheckParm((char*)"-rendersettings")&&!I_Render3DSettingsOpen()) {I_Render3DSettingsMenu();return false;}

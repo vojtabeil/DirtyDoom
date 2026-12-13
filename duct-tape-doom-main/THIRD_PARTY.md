@@ -13,6 +13,8 @@ comes from elsewhere, and its license.
 | [Nuked OPL3](https://github.com/nukeykt/Nuked-OPL3), Nuke.YKT | downloaded by `CMakeLists.txt`, linked into the program | GNU LGPL 2.1 or later |
 | [TinySoundFont](https://github.com/schellingb/TinySoundFont), Bernhard Schelling | downloaded by `CMakeLists.txt`, linked into the program | MIT |
 | [GeneralUser GS](https://schristiancollins.com/generaluser.php) 2.0.3, S. Christian Collins | SoundFont downloaded by `CMakeLists.txt`, shipped in `soundfonts/` | its own license, allowing use in software ([`soundfonts/GeneralUser-GS-LICENSE.txt`](https://github.com/mrbumpy409/GeneralUser-GS/blob/main/documentation/LICENSE.txt)) |
+| Wwise Vorbis codebooks and the ww2ogg rebuild logic, from [vgmstream](https://github.com/vgmstream/vgmstream) (ported to C++; data converted by vgmstream from [ww2ogg](https://github.com/hcs64/ww2ogg)) | `platform/audio/dynmusic/dm_codebooks_wwise.h`, `dm_wwvorbis.cpp` (personal dynamic-music option) | vgmstream: ISC-style permission notice (in the file header); ww2ogg: BSD 3-Clause; codebooks from libvorbis/aoTuV: BSD |
+| DoomMusic, the user's own player (Rust), ported to C++ | `platform/audio/dynmusic/` | MIT |
 | [Freedoom](https://freedoom.github.io/) 0.13.0 | game data in the downloads only, not in this repository | BSD 3-Clause |
 
 **DOOM source.** id Software released the Linux DOOM source under the GPL on

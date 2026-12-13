@@ -567,6 +567,10 @@ void I_Render3DSettingsMenu(void) {
     if(M_CheckParm((char*)"-rendergraffitimenu"))panel.tab=(int)panel.tabs.size()-1;
     if(M_CheckParm((char*)"-rendertinymenu"))panel.tab=1;
     selectTab(panel.tab);
+    if(M_CheckParm((char*)"-rendersoundmenu")) {
+        for(size_t t=0;t<panel.tabs.size();++t)if(!strcmp(panel.tabs[t].title,"Sound")){selectTab((int)t);break;}
+        for(size_t i=0;i<panel.lines.size();++i)if(panel.lines[i].option&&panel.lines[i].option->key&&!strcmp(panel.lines[i].option->key,"music_mode"))panel.selected=(int)i;
+    }
     panel.wasPaused=paused;if(!netgame)paused=true;
     panel.open=true;
     if(M_CheckParm((char*)"-verifycolorwheel"))checkPaintWheel();
