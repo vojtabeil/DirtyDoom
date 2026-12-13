@@ -469,6 +469,21 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 check("acid_drips","Acid drips",&s.acidDrips, // [personal]
                     "A few barrels under a low ceiling have acid dripping on them from a corroded spot above: now and then "
                     "a green drop swells, falls and splashes on the barrel's top."),
+                check("steam","Steam vents",&s.steam, // [personal]
+                    "Tech areas breathe steam, the same every time: small grilles on walls puff now and then or let out a thin "
+                    "wisp, ceiling exhausts blow it down to curl back up, grate floors let it rise, pipes under the ceiling hiss "
+                    "short jets; some drip condensation. Greenish near nukage. Kept thin and short, never at doors, switches or pickups."),
+                slider("steam_amount","Steam amount",&s.steamAmount,0,2,0.1, // [personal]
+                    "How many steam sources there are: 1 is moderate.",[](const Settings &d){return d.steam!=0;}),
+                check("hell_rifts","Hell rifts",&s.hellRifts, // [personal]
+                    "Hellish areas crack open, the same every time: jagged rifts in floors and the foot of walls, glowing orange "
+                    "and red with charred edges, flickering, giving off smoke, heat shimmer and a spark now and then. Most near "
+                    "lava and in hell stone; many in episodes 3 and 4, a few in corrupted spots of episode 2."),
+                slider("hell_rifts_amount","Hell rifts amount",&s.hellRiftsAmount,0,2,0.1, // [personal]
+                    "How many rifts there are: 1 is moderate.",[](const Settings &d){return d.hellRifts!=0;}),
+                slider("rift_light","Rift light",&s.riftLight,0,1.5,0.05, // [personal]
+                    "Strength of the faint flickering light the nearest rifts cast; their glow itself comes from the cracks.",
+                    [](const Settings &d){return d.hellRifts!=0;}),
                 check("ground_relief","Uneven ground",&s.groundRelief, // [personal]
                     "Ground under the open sky is no longer perfectly flat: shallow hollows and a little grain, darker in the "
                     "hollows and shaded by the sun; natural rock and dirt floors indoors a little too. Never at walls, steps, "

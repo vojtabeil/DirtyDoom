@@ -723,7 +723,7 @@ void geometry(const Uniforms &camera,float fraction) {
         buildDigMesh();
         buildSolidMapMesh();
     }
-    timing(4);collectSurfaceLights();timing(5);
+    timing(4);collectSurfaceLights();steamLights(camera);timing(5); // [personal] steamLights
     buildImpacts(camera);
     buildGlass(camera);
     timing(6);static std::vector<Caster> casters;casters.clear();
@@ -772,6 +772,7 @@ void geometry(const Uniforms &camera,float fraction) {
     buildHeat(camera);
     buildDust(camera);
     buildEmbers(camera);
+    buildSteam(camera); // [personal] after buildHeat: appends rift shimmer
     buildOutdoorWind(camera);
     buildRain(camera);
     buildBubbles(camera);timing(9);

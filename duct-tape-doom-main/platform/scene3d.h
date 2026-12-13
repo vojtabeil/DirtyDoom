@@ -165,6 +165,11 @@ struct Settings {
     int acidSpills=1; // [personal] Acid spilled under some explosive barrels, corroded rings under others.
     float acidAmount=0.5f; // [personal] How much acid (0-1.5; 0.5 moderate).
     int acidDrips=1; // [personal] Acid dripping from a low ceiling onto a few barrels.
+    int steam=1; // [personal] Steam from wall vents, ceiling exhausts, floor grates and leaking pipes in tech areas.
+    float steamAmount=1.0f; // [personal] How many steam sources (0-2; 1 moderate).
+    int hellRifts=1; // [personal] Glowing, steaming rifts in floors and walls of hellish areas.
+    float hellRiftsAmount=1.0f; // [personal] How many rifts (0-2; 1 moderate).
+    float riftLight=0.3f; // [personal] Strength of the rifts' faint flickering light (0-1.5).
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
