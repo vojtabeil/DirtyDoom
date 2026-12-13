@@ -55,20 +55,20 @@ PropClass classify(const char *name,bool flat) {
     // Not an Ultimate Doom name (Doom II, PWADs): a few prefix rules.
     auto starts=[&](const char *p){return strncmp(name,p,strlen(p))==0;};
     if(flat) {
-        for(const char *p:{"NUKAGE","FWATER","LAVA","BLOOD","SLIME"})if(starts(p))return {name,CAT_LIQUID,PF_DAMAGING};
-        if(starts("GATE"))return {name,CAT_TELEPORT,PF_PENTAGRAM};
-        for(const char *p:{"RROCK","GRNROCK","MFLR8"})if(starts(p))return {name,CAT_ROCK,PF_CAVE};
-        if(starts("SFLR")||starts("FLAT5_6"))return {name,CAT_FLESH,PF_FLESHTAG};
-        return {name,CAT_OTHER,0};
+        for(const char *p:{"NUKAGE","FWATER","LAVA","BLOOD","SLIME"})if(starts(p))return {"",CAT_LIQUID,PF_DAMAGING};
+        if(starts("GATE"))return {"",CAT_TELEPORT,PF_PENTAGRAM};
+        for(const char *p:{"RROCK","GRNROCK","MFLR8"})if(starts(p))return {"",CAT_ROCK,PF_CAVE};
+        if(starts("SFLR")||starts("FLAT5_6"))return {"",CAT_FLESH,PF_FLESHTAG};
+        return {"",CAT_OTHER,0};
     }
-    for(const char *p:{"SW1","SW2","DOOR","BIGDOOR","EXIT","PLAT","STEP","LITE","SKY"})if(starts(p))return {name,CAT_NOPROP,0};
-    for(const char *p:{"TEK","COMP","SPACE","SILVER","STARTAN","STARG","SHAWN"})if(starts(p))return {name,CAT_TECH,0};
-    for(const char *p:{"ROCK","ASH","SP_ROCK","BSTONE","TANROCK","MODWALL"})if(starts(p))return {name,CAT_ROCK,PF_CAVE};
-    for(const char *p:{"STONE","CEMENT","BRICK","MARB","PANEL"})if(starts(p))return {name,CAT_STONE,0};
-    for(const char *p:{"SK","FLESH","SP_DUDE","BLOD","ZDOOR"})if(starts(p))return {name,CAT_FLESH,PF_FLESHTAG};
-    for(const char *p:{"FIRE","GST","REDWALL"})if(starts(p))return {name,CAT_HELL,PF_HELLTAG};
-    for(const char *p:{"METAL","SUPPORT","PIPE","BROWN","CRATE","SLAD"})if(starts(p))return {name,CAT_METAL,0};
-    return {name,CAT_OTHER,0};
+    for(const char *p:{"SW1","SW2","DOOR","BIGDOOR","EXIT","PLAT","STEP","LITE","SKY"})if(starts(p))return {"",CAT_NOPROP,0};
+    for(const char *p:{"TEK","COMP","SPACE","SILVER","STARTAN","STARG","SHAWN"})if(starts(p))return {"",CAT_TECH,0};
+    for(const char *p:{"ROCK","ASH","SP_ROCK","BSTONE","TANROCK","MODWALL"})if(starts(p))return {"",CAT_ROCK,PF_CAVE};
+    for(const char *p:{"STONE","CEMENT","BRICK","MARB","PANEL"})if(starts(p))return {"",CAT_STONE,0};
+    for(const char *p:{"SK","FLESH","SP_DUDE","BLOD","ZDOOR"})if(starts(p))return {"",CAT_FLESH,PF_FLESHTAG};
+    for(const char *p:{"FIRE","GST","REDWALL"})if(starts(p))return {"",CAT_HELL,PF_HELLTAG};
+    for(const char *p:{"METAL","SUPPORT","PIPE","BROWN","CRATE","SLAD"})if(starts(p))return {"",CAT_METAL,0};
+    return {"",CAT_OTHER,0};
 }
 PropClass textureClass(int texture) {
     if(texture<=0)return {"",CAT_OTHER,0};
@@ -536,7 +536,7 @@ struct Builder {
     uint32_t seed;float amount;
     std::vector<char> eligible;std::vector<float> sectorHell;float mapHell=0;
     std::vector<Keep> keeps;std::vector<int> specialLines;
-    std::array<int,K_COUNT> counts{};size_t cap=0;
+    std::array<int,K_COUNT> counts{};size_t cap=0;std::array<int,7> fails{};
 
     float hellAt(int sector) const {return std::clamp(0.45f*mapHell+0.55f*sectorHell[sector],0.0f,1.0f);}
     int colorFor(Rgb c) {
@@ -547,13 +547,13 @@ struct Builder {
     }
     // Tries a prop at (x,y) in sector; false (nothing placed) when any rule fails.
     bool place(int kind,float x,float y,int sector,uint32_t h,int color=0) {
-        if(props.size()>=cap||sector<0||sector>=numsectors||!eligible[sector])return false;
+        if(props.size()>=cap||sector<0||sector>=numsectors||!eligible[sector]){++fails[0];return false;}
         int variant=(int)(hash32(h^0x5bd1e995u)%variants);
         if(kind!=K_PEBBLES&&kind!=K_CHUNKS&&kind!=K_CONCRETE&&kind!=K_STALAGMITE)color=0;
         const PropModel &m=*models[modelFor(kind,variant,color,false)];
         const sector_t &s=sectors[sector];
-        if(units(s.ceilingheight-s.floorheight)<m.height+40)return false;
-        if((int)(R_PointInSubsector((fixed_t)(x*FRACUNIT),(fixed_t)(y*FRACUNIT))->sector-sectors)!=sector)return false;
+        if(units(s.ceilingheight-s.floorheight)<m.height+40){++fails[1];return false;}
+        if((int)(R_PointInSubsector((fixed_t)(x*FRACUNIT),(fixed_t)(y*FRACUNIT))->sector-sectors)!=sector){++fails[2];return false;}
         // Clear of every line (it must not poke through walls or hang over steps)
         // and well away from switches, doors, lifts and teleporters.
         for(int i=0;i<numlines;++i) {
@@ -563,13 +563,13 @@ struct Builder {
                 eligible[l.frontsector-sectors]&&eligible[l.backsector-sectors]&&!(l.flags&ML_BLOCKING);
             if(level)continue;
             float d=segmentDistance(x,y,units(l.v1->x),units(l.v1->y),units(l.v2->x),units(l.v2->y));
-            if(d<m.radius+1)return false;
-            if(l.special&&d<64+m.radius*0.5f)return false;
+            if(d<m.radius+1){++fails[3];return false;}
+            if(l.special&&d<64+m.radius*0.5f){++fails[4];return false;}
         }
-        for(const Keep &k:keeps)if(std::hypot(k.x-x,k.y-y)<(m.tall?k.tall:k.low)+m.radius*0.5f)return false;
+        for(const Keep &k:keeps)if(std::hypot(k.x-x,k.y-y)<(m.tall?k.tall:k.low)+m.radius*0.5f){++fails[5];return false;}
         for(const Prop &p:props) {
             float d=std::hypot(p.x-x,p.y-y);
-            if(d<m.radius+12||(p.kind==kind&&d<40))return false;
+            if(d<m.radius+12||(p.kind==kind&&d<40)){++fails[6];return false;}
         }
         Prop p{x,y,unitOf(hash32(h^0x27d4eb2fu))*2*(float)doomPi,sector,kind,variant,color};
         props.push_back(p);++counts[kind];return true;
@@ -628,8 +628,10 @@ void build() {
             int sector=int(sd.sector-sectors);
             for(int texture:{sd.midtexture,sd.bottomtexture,sd.toptexture}) {
                 PropClass c=textureClass(texture);
-                float hv=(c.cat==CAT_HELL||c.cat==CAT_FLESH||(c.flags&PF_HELLTAG))?length:0;
-                float tv=(c.cat==CAT_TECH||c.cat==CAT_METAL)?length:0;
+                // Trims, doors and lights do not vote (as in texture-classes.json's themes).
+                if(c.cat==CAT_NOPROP||!strncmp(c.name,"SUPPORT",7)||!strcmp(c.name,"METAL")||!strcmp(c.name,"BROWNHUG")||!strncmp(c.name,"LITE",4))continue;
+                float hv=(c.cat==CAT_HELL||c.cat==CAT_FLESH||(c.flags&PF_HELLTAG))?length:c.cat==CAT_ROCK?length*0.4f:0;
+                float tv=c.cat==CAT_TECH?length:c.cat==CAT_METAL?length*0.6f:0;
                 if(c.flags&PF_CORRUPT)hv+=length*0.3f;
                 hell[sector]+=hv;tech[sector]+=tv;mapHellSum+=hv;mapTechSum+=tv;
             }
@@ -753,7 +755,7 @@ void build() {
             }
         }
         float hellish=b.hellAt(sector);
-        float rubble=0.035f,bones=0,tech=0,fleshP=0,stump=0,candle=0;
+        float rubble=0.04f,bones=0,tech=0,fleshP=0,stump=0,candle=0;
         switch(wall.cat) {
         case CAT_STONE: case CAT_ROCK: case CAT_HELL: rubble*=1.6f;break;
         case CAT_TECH: rubble*=0.6f;break;
@@ -763,7 +765,7 @@ void build() {
         }
         if(wall.flags&PF_RUBBLE)rubble*=1.5f;
         rubble*=1+1.6f*hellish;
-        if(hellish>0.35f||(wall.flags&PF_BONES))bones=0.03f*hellish*((wall.flags&PF_BONES)?3.0f:1.0f)*(wall.cat==CAT_FLESH?1.5f:1.0f);
+        if(hellish>0.3f||(wall.flags&PF_BONES))bones=0.055f*hellish*((wall.flags&PF_BONES)?2.5f:1.0f)*(wall.cat==CAT_FLESH?1.5f:1.0f);
         if(wall.flags&PF_BONES)bones=std::max(bones,0.05f);
         if(hellish<0.5f){if(wall.cat==CAT_TECH)tech=0.05f;else if(wall.cat==CAT_METAL)tech=0.02f;}
         PropClass floor=flatClass(own.floorpic);
@@ -811,6 +813,7 @@ void build() {
     }
     std::string summary;
     for(int k=0;k<K_COUNT;++k)if(b.counts[k]){summary+=' ';summary+=kindNames[k];summary+='=';summary+=std::to_string(b.counts[k]);}
+    if(M_CheckParm((char*)"-detailpropslog"))fprintf(stderr,"  %d of %d sectors eligible; rejected: cap/sector %d height %d outside %d wall %d special %d keep-clear %d spacing %d\n",(int)std::count(b.eligible.begin(),b.eligible.end(),1),numsectors,b.fails[0],b.fails[1],b.fails[2],b.fails[3],b.fails[4],b.fails[5],b.fails[6]);
     if(M_CheckParm((char*)"-detailpropslog"))for(const Prop &p:props)fprintf(stderr,"  prop %s v%d at %.0f %.0f sector %d\n",kindNames[p.kind],p.variant,p.x,p.y,p.sector);
     fprintf(stderr,"3D detail props: map hash %08x, hell %.2f, %zu props (%zu models):%s\n",b.seed^0x7a3c91e5u,b.mapHell,props.size(),models.size(),summary.c_str());
 }
