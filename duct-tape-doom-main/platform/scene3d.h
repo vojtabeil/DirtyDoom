@@ -227,11 +227,11 @@ struct Settings {
     int windowGlass=1; // Windows found in the map get glass that reflects and shatters when shot through.
     int gunImpacts=1;
     int breakableWalls=1;
-    int throughWalls=0;
-    int breachDoors=0;
+    int throughWalls=1; // [personal] was 0
+    int breachDoors=1; // [personal] every door can be blasted through (was 0)
     int keyArena=0,arenaRadius=512,monsterRecovery=1,boostChaingun=0;
-    int doorBlowout=0;
-    int keyDoorShield=0,switchDoorShield=1; // [personal] key doors can be blasted (was 1)
+    int doorBlowout=1; // [personal] three rockets blow a door out (was 0)
+    int keyDoorShield=0,switchDoorShield=0; // [personal] no door shields: all doors can be blasted (both were 1)
     int wallDamage=150; // [personal] was 250 upstream, 80 before; first hits only scar (solid_runtime.cpp)
     int autoDemolish=1; // [personal] Procedural corner chips at level start (p_demolish.c; solid maps).
     int autoDemolishAmount=1; // [personal] 1 subtle, 2 moderate, 3 heavy.
