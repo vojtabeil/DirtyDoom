@@ -154,6 +154,7 @@ struct Settings {
     int wornPlates=1; // Plain metal plates (Game_WornPlate) show years of use: grime in the seams, dull blotches, scuffs near the floor.
     int autoDetail=1; // [personal] Generated wear: grime, waterlines, soot, blood stains, puddles.
     float autoDetailAmount=0.6f; // [personal] Its strength (0-1.5).
+    int autoDetailMarks=1; // [personal] Generated wall marks: scrapes, claws, scuffs, bullet pocks, cracks, rust, blood smears.
     int autoDetailDebug=0; // [personal] Paint generated wear in loud colours to check placement.
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.

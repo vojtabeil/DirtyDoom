@@ -25,6 +25,11 @@
 //   7 waterline: (7, band height, amount, -), (tint rgb, seed)
 //   8 soot: (8, x, y, z), (radius, amount, seed, -)
 //   9 blood: (9, x, y, radius), (seed, amount, -, -)
+//   10-16 wall marks (scene3d/autodetail_marks.cpp): (kind, line*2+side,
+//     left edge in the wall's u, bottom z), (width, height, seed, amount);
+//     10 scrapes, 11 claws, 12 scuffs, 13 bullet pocks, 14 cracks (seed
+//     bits: 1 from the top, 2 from the right, 4 glowing), 15 rust (amount
+//     < 0: water), 16 blood smear (seed bit 1: a drag mark).
 // Part of world.frag, which declares the resources these read.
 struct Wear { float wet,streak;bool rust;float crack,grime,soot,blood;vec4 stain; };
 float wearHash(ivec2 p,uint seed) {return float(tileHash(p,seed)&0xffffu)/65535.0;}
@@ -87,6 +92,164 @@ float adSoot(vec3 t,vec4 a,vec4 b) {
     float r=length(vec3(d.xy,d.z*(d.z>0.0?0.55:1.6)));
     float reach=b.x*(0.75+0.5*wearNoise(t.xy+t.z,6.0,uint(b.z)*0x9e3779b9u+5u));
     return r<reach?adThirds(b.y*pow(1.0-r/reach,0.8)):0.0;
+}
+// [personal] Wall marks (scene3d/autodetail_marks.cpp), kinds 10-16, each on
+// one wall side (line*2+side, from vStatic) at fixed texels: q is the texel
+// inside the mark, x along the wall's u (texture) coordinate from its left
+// edge, y up from its bottom; w by h texels. What they leave, in thirds:
+float markDark=0.0,markLight=0.0,markGlow=0.0;vec4 markTint=vec4(0.0);uint markKind=0u;
+float markHash(int x,int y,uint seed) {return wearHash(ivec2(x,y),seed);}
+void markOut(uint kind,float dark,float light,float amount) {
+    dark=adThirds(dark*amount);light=adThirds(light*amount);
+    if(dark>markDark) {markDark=dark;markKind=kind;}
+    if(light>markLight) {markLight=light;markKind=kind;}
+}
+void markStain(uint kind,vec3 tint,float v) {
+    v=adThirds(v);
+    if(v>markTint.a) {markTint=vec4(tint,v);markKind=kind;}
+}
+// 10: a few thin parallel scrapes, shallow diagonals, bright bare lines
+// with a dark texel under them.
+void markScrape(ivec2 q,int w,int h,uint s,float amount) {
+    int sp=markHash(1,0,s)<0.7?3:4,n=min(3+int(markHash(0,0,s)*3.99),max((h-1)/sp,1));
+    float m=(0.12+0.3*markHash(2,0,s))*(markHash(3,0,s)<0.5?-1.0:1.0);
+    m=sign(m)*min(abs(m),max(float(h-n*sp-1),0.0)/float(w));
+    float dark=0.0,light=0.0;
+    for(int i=0;i<n;++i) {
+        int x0=int(markHash(i,3,s)*float(w)*0.35),x1=w-int(markHash(i,4,s)*float(w)*0.35);
+        if(q.x<x0||q.x>=x1) continue;
+        float base=float(h)*0.5+(float(i)-float(n-1)*0.5)*float(sp)-m*float(w)*0.5;
+        int y=int(floor(base+m*(float(q.x)+0.5)));
+        bool end=q.x==x0||q.x==x1-1;
+        if(q.y==y&&markHash(q.x,q.y,s^0x68bc21ebu)>0.12) light=max(light,end?0.34:(markHash(i,5,s)<0.4?0.67:1.0));
+        else if(q.y==y-1) dark=max(dark,0.34);
+    }
+    markOut(10u,dark,light,amount);
+}
+// 11: three or four parallel claw gouges, steep and a little bent, two
+// texels deep in the middle, a light rim on one side.
+void markClaw(ivec2 q,int w,int h,uint s,float amount) {
+    int n=markHash(0,0,s)<0.5?3:4,sp=3+int(markHash(1,0,s)*1.99);
+    float k=(markHash(2,0,s)-0.5)*0.7,bend=(markHash(3,0,s)-0.5)*4.0;
+    float dark=0.0,light=0.0;
+    for(int i=0;i<n;++i) {
+        int y0=int(markHash(i,5,s)*float(h)*0.25),y1=h-int(markHash(i,6,s)*float(h)*0.25);
+        if(q.y<y0||q.y>=y1) continue;
+        float t=(float(q.y-y0)+0.5)/float(y1-y0);
+        float xc=float(w)*0.5+(float(i)-float(n-1)*0.5)*float(sp)+(float(q.y)-float(h)*0.5)*k+bend*(t-0.5)*(t-0.5)*4.0-bend;
+        int x=int(floor(xc)),thick=t>0.25&&t<0.7?2:1;
+        if(q.x>=x&&q.x<x+thick) dark=max(dark,t<0.12||t>0.88?0.67:1.0);
+        else if(q.x==x+thick) light=max(light,0.34);
+    }
+    markOut(11u,dark,light,amount);
+}
+// 12: boot and cart scuffs, short dark dashes along texel rows, thinning
+// out with height; now and then one long bumper line.
+void markScuff(ivec2 q,int w,int h,uint s,float amount) {
+    float chance=0.5*(1.0-float(q.y)/float(h));
+    if(q.x<3||q.x>w-4) chance*=0.5;
+    int seg=(q.x+int(markHash(0,q.y,s)*7.0))/(3+int(markHash(1,q.y,s)*4.0));
+    float dark=0.0;
+    if(markHash(seg,q.y,s^0x85ebca6bu)<chance&&markHash(q.x,q.y,s^0xc2b2ae35u)>0.15) dark=markHash(seg,q.y,s^0x27d4eb2fu)<0.3?0.67:0.34;
+    int line=2+int(markHash(4,0,s)*3.0);
+    if(markHash(5,0,s)<0.5&&q.y==line&&q.x>w/6&&q.x<w-w/5&&markHash(q.x,0,s^0x1b873593u)>0.1) dark=max(dark,0.67);
+    markOut(12u,dark,0.0,amount);
+}
+// 13: bullet pocks: small dark pits, one or two texels, a light rim over
+// each and a shadow texel under it.
+void markBullets(ivec2 q,int w,int h,uint s,float amount) {
+    int n=3+int(markHash(0,0,s)*5.99);
+    float dark=0.0,light=0.0;
+    for(int i=0;i<n;++i) {
+        ivec2 p=ivec2(1+int(markHash(i,1,s)*float(w-3)),1+int(markHash(i,2,s)*float(h-3)));
+        int size=markHash(i,3,s)<0.3?2:1;
+        ivec2 d=q-p;
+        if(d.x<0||d.x>=size) {if(d.x==-1&&d.y>=0&&d.y<size) light=max(light,0.34);continue;}
+        if(d.y>=0&&d.y<size) dark=1.0;
+        else if(d.y==size) light=max(light,0.67);
+        else if(d.y==-1) dark=max(dark,0.34);
+    }
+    markOut(13u,dark,light,amount);
+}
+// 14: a crack from a corner of the wall (bits: 1 top, 2 right), a main run
+// of five turning steps thinning out and a fork; 4: it glows like lava.
+void markCrack(ivec2 q,int w,int h,uint s,float amount) {
+    bool top=(s&1u)!=0u,right=(s&2u)!=0u,glow=(s&4u)!=0u;
+    vec2 t=vec2(q)+0.5,start=vec2(right?float(w)-0.5:0.5,top?float(h)-0.5:0.5);
+    float angle=(top?-1.0:1.0)*(0.75+0.5*markHash(0,0,s));
+    if(right) angle=3.14159265-angle;
+    float reach=length(vec2(w,h))*0.85,crack=0.0;
+    vec2 p=start,fork=start;float forkAngle=angle;
+    for(int step=0;step<5;++step) {
+        angle+=(markHash(step,1,s)-0.5)*1.1;
+        vec2 next=p+vec2(cos(angle),sin(angle))*reach*0.2*(0.7+0.6*markHash(step,2,s));
+        if(segmentDistance(t,p,next)<(step<2?0.7:0.5)) crack=max(crack,1.0-0.12*float(step));
+        if(step==1) {fork=next;forkAngle=angle+(markHash(9,0,s)<0.5?-0.8:0.8);}
+        p=next;
+    }
+    p=fork;
+    for(int step=0;step<3;++step) {
+        forkAngle+=(markHash(step,3,s)-0.5)*1.2;
+        vec2 next=p+vec2(cos(forkAngle),sin(forkAngle))*reach*0.14;
+        if(segmentDistance(t,p,next)<0.5) crack=max(crack,0.67-0.1*float(step));
+        p=next;
+    }
+    if(crack<=0.0) return;
+    if(glow&&crack>0.75) {markGlow=max(markGlow,adThirds(crack*min(amount*1.4,1.0)));markKind=14u;}
+    else markOut(14u,crack,0.0,amount);
+}
+// 15: rust (amount > 0) or water (< 0) running down from the top of the
+// mark in columns of their own lengths, a stained line along the top.
+void markRust(ivec2 q,int w,int h,uint s,float amount) {
+    int depth=h-1-q.y;
+    float v=0.0;
+    if(depth==0&&markHash(q.x,0,s^0x9e3779b9u)>0.2) v=0.67;
+    float own=markHash(q.x,1,s),group=markHash(q.x/2,2,s);
+    float run=float(h)*(0.2+0.8*mix(group,own,0.4)*mix(group,own,0.4));
+    if(group<0.6&&float(depth)<run&&markHash(q.x,q.y,s^0x68bc21ebu)>0.1) v=max(v,depth<2?1.0:0.9*(1.0-float(depth)/run)+0.1);
+    if(v>0.0) markStain(15u,amount<0.0?vec3(0.56,0.56,0.52):vec3(0.74,0.46,0.3),v*abs(amount));
+}
+// 16: blood (bit 1: a drag mark low along the wall, fading out; else a hand
+// smear: a palm with fingers and streaks drawn down from it).
+void markBlood(ivec2 q,int w,int h,uint s,float amount) {
+    float v=0.0;
+    if((s&1u)!=0u) {
+        float along=float(q.x)/float(w);
+        if((s&2u)!=0u) along=1.0-along;
+        float mid=float(h)*0.5+(wearNoise(vec2(float(q.x),0.0),6.0,s)-0.5)*2.0,thick=1.0+1.4*(1.0-along);
+        if(abs(float(q.y)+0.5-mid)<thick&&markHash(q.x,q.y,s^0x85ebca6bu)>along*0.6) v=along<0.5?1.0:0.67;
+    } else {
+        vec2 palm=vec2(float(w)*0.5,float(h)-6.0),d=vec2(q)+0.5-palm;
+        if(length(d/vec2(3.2,3.0))<1.0) v=1.0;
+        else if(q.y>=int(palm.y)+2&&q.y<h&&(q.x==int(palm.x)-3||q.x==int(palm.x)-1||q.x==int(palm.x)+1||q.x==int(palm.x)+3)&&float(q.y)<palm.y+3.0+markHash(q.x,0,s)*2.5) v=0.67;
+        else if(abs(d.x)<3.0&&float(q.y)<palm.y) {
+            float run=float(h-6)*(0.3+0.7*markHash(q.x,4,s));
+            if(palm.y-float(q.y)<run) v=palm.y-float(q.y)<run*0.5?0.67:0.34;
+        }
+    }
+    if(v>0.0) markStain(16u,vec3(0.5,0.12,0.09),v*amount);
+}
+void wallMark(uint kind,ivec2 texel,vec4 a,vec4 b) {
+    ivec2 q=texel-ivec2(int(a.z),int(a.w));
+    int w=int(b.x),h=int(b.y);
+    if(q.x<0||q.y<0||q.x>=w||q.y>=h) return;
+    uint s=uint(b.z);
+    if(kind==10u) markScrape(q,w,h,s*0x9e3779b9u+10u,b.w);
+    else if(kind==11u) markClaw(q,w,h,s*0x9e3779b9u+11u,b.w);
+    else if(kind==12u) markScuff(q,w,h,s*0x9e3779b9u+12u,b.w);
+    else if(kind==13u) markBullets(q,w,h,s*0x9e3779b9u+13u,b.w);
+    else if(kind==14u) markCrack(q,w,h,(s&7u)|((s*0x9e3779b9u+14u)&~7u),b.w);
+    else if(kind==15u) markRust(q,w,h,s*0x9e3779b9u+15u,b.w);
+    else if(kind==16u) markBlood(q,w,h,(s&3u)|((s*0x9e3779b9u+16u)&~3u),b.w);
+}
+vec3 markDebugColor(uint kind) {
+    if(kind==10u) return vec3(1,0.55,0);
+    if(kind==11u) return vec3(0.3,0.8,1);
+    if(kind==12u) return vec3(0.6,1,0);
+    if(kind==13u) return vec3(1);
+    if(kind==14u) return markGlow>0.0?vec3(1,0.3,0.7):vec3(0,1,0.3);
+    if(kind==15u) return vec3(0,0.45,0.45);
+    return vec3(1,0,0.5);
 }
 Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     Wear w=Wear(0.0,0.0,false,0.0,0.0,0.0,0.0,vec4(0.0));
@@ -155,9 +318,13 @@ Wear surfaceWear(vec3 world,vec3 normal,uint sector,uint flags) {
     uint first=uint(head.x),count=uint(head.y),key=streaks?((vStatic-1u)>>3)*2u+(((vStatic-1u)>>2)&1u):0xffffffffu;
     // [personal] Along the wall, in whole texels, for the autodetail bands.
     float alongWall=floor(dot(world.xy,vec2(-normal.y,normal.x)))+0.5,height=floor(world.z-info.y)+0.5;
+    // [personal] Wall marks: this wall side (not see-through middles) and its texel.
+    uint markKey=vStatic!=0u&&((vStatic-1u)&3u)!=3u?((vStatic-1u)>>3)*2u+(((vStatic-1u)>>2)&1u):0xffffffffu;
+    ivec2 markTexel=ivec2(floor(vUV.x),floor(world.z));
     for(uint i=0u;i<count;++i) {
         vec4 a=sectorInfo[first+2u*i];
         uint kind=uint(a.x);
+        if(kind>=10u) {if(uint(a.y)==markKey) wallMark(kind,markTexel,a,sectorInfo[first+2u*i+1u]);continue;}
         if(kind==6u) {
             uint s=uint(sectorInfo[first+2u*i+1u].x)*0x85ebca6bu+3u;
             float limit=a.z*(0.45+0.55*wearNoise(vec2(alongWall,0.0),9.0,s));
@@ -229,10 +396,17 @@ vec3 applyWear(vec3 color,Wear w,float emission) {
         if(w.soot>0.0) loud=mix(loud,vec3(1,1,0),w.soot);
         if(w.blood>0.0) loud=mix(loud,vec3(1,0,0),w.blood);
         if(w.wet>0.0) loud=mix(loud,vec3(0,0.3,1),min(w.wet,1.0));
+        float mark=max(max(markDark,markLight),max(markTint.a,markGlow));
+        if(mark>0.0) loud=mix(loud,markDebugColor(markKind),max(mark,0.67));
         return loud;
     }
     if(w.stain.a>0.0) color*=mix(vec3(1),w.stain.rgb,w.stain.a*keep);
     if(w.soot>0.0) color*=1.0-0.62*w.soot*keep;
     if(w.blood>0.0) color*=mix(vec3(1),vec3(0.52,0.13,0.1),w.blood*keep);
+    // [personal] Wall marks: dark pits and gouges, bright bare scrapes, stains, glowing cracks.
+    if(markDark>0.0) color*=1.0-0.58*markDark*keep;
+    if(markLight>0.0) color=mix(color,min(color*1.45+0.04,vec3(1)),markLight*keep);
+    if(markTint.a>0.0) color*=mix(vec3(1),markTint.rgb,markTint.a*keep);
+    if(markGlow>0.0) color=mix(color,vec3(1.0,0.45,0.12),markGlow*0.85);
     return color;
 }

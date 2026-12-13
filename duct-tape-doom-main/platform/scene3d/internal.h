@@ -686,6 +686,8 @@ void wearShutdown();
 struct AutoDetailRecord { int sector; std::array<float,4> a,b; };
 const std::vector<AutoDetailRecord> &autoDetailRecords();
 void autoDetailShutdown();
+// [personal] autodetail_marks.cpp: wall marks (kinds 10-16) appended to the records.
+void autoDetailWallMarks(uint32_t seed,int lump,float amount,std::vector<AutoDetailRecord> &out);
 
 // exposure.cpp
 void exposureShutdown();
