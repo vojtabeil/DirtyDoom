@@ -739,7 +739,7 @@ ST_Responder (event_t* ev)
       
       if (gamemode == commercial)
       {
-	epsd = 0;
+	epsd = 1; /* [personal] was 0, which the "epsd < 1" check below always rejected */
 	map = (buf[0] - '0')*10 + buf[1] - '0';
       }
       else
