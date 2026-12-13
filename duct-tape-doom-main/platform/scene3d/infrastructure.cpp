@@ -38,7 +38,7 @@
    change. Solid maps: a chunk disappears once a crater reaches its wall anchor.
    Settings: infrastructure, infrastructureAmount, organicGrowth,
    organicGrowthAmount; autoDetailDebug paints them in loud colours (ducts
-   orange, pipes cyan, conduits green, cables yellow, trays blue, fittings
+   orange, pipes light blue, conduits green, cables yellow, trays pink, fittings
    white, growth magenta, nodes red). -infrastructurelog lists every run with a
    -renderview position. */
 #include "internal.h"
@@ -318,10 +318,10 @@ Canvas nodeTexture(uint32_t seed) {
 Rgb debugColor(int mat) {
     switch(groupOf(mat)) {
     case G_DUCT: return {255,128,0};
-    case G_PIPE: return {0,255,255};
+    case G_PIPE: return {90,150,255};
     case G_CONDUIT: return {0,255,0};
     case G_CABLE: return {255,255,0};
-    case G_TRAY: return {40,90,255};
+    case G_TRAY: return {255,150,150};
     case G_GROWTH: return {255,0,255};
     case G_NODE: return {255,0,0};
     default: return {255,255,255};
@@ -909,7 +909,7 @@ struct Builder {
             const Face &fl=faces[p.faces.back()];
             V3 e1=pts.back();Point d={e1.x-pts[pts.size()-2].x,e1.y-pts[pts.size()-2].y};float dl=std::hypot(d.x,d.y);
             WallHit hit;
-            if(dl>1&&rng.chance(0.18f)&&p.length>200&&!firstSolidWall(e1.x,e1.y,zc,d.x/dl,d.y/dl,0,56,hit)&&
+            if(dl>1&&rng.chance(0.3f)&&p.length>150&&!firstSolidWall(e1.x,e1.y,zc,d.x/dl,d.y/dl,0,56,hit)&&
                roomAt({e1.x+d.x/dl*40,e1.y+d.y/dl*40},z0-12,z1,80)&&clearAt({e1.x+d.x/dl*40,e1.y+d.y/dl*40},24))brokenEnd=true;
             (void)fl;
         }
@@ -1430,12 +1430,12 @@ struct Builder {
             if(f.protect||!usable[f.sector]||f.length<32)continue;
             float t=tech[f.sector],c=corrupt[f.sector];
             char cls=f.classAt(f.ceil-8);
-            float affinity=cls=='C'||cls=='P'?1.6f:cls=='T'||cls=='M'||cls=='X'?1.2f:cls=='O'||cls=='W'?0.6f:cls=='K'?0.35f:cls=='H'||cls=='G'||cls=='F'||cls=='R'?0.2f:0.8f;
+            float affinity=cls=='C'||cls=='P'?1.6f:cls=='T'||cls=='M'||cls=='X'?1.2f:cls=='O'||cls=='W'?0.75f:cls=='K'?0.35f:cls=='H'||cls=='G'||cls=='F'||cls=='R'?0.2f:0.8f;
             Rng rng{hash32(seed^(uint32_t)fi*0x85ebca6bu^0x2545f491u)};
             // Narrow passages: across the face, a wall within 160.
             Point mid=f.pointAt(f.length*0.5f);WallHit hit;
             bool narrow=firstSolidWall(mid.x+f.n.x,mid.y+f.n.y,(f.floor+f.ceil)*0.5f,f.n.x,f.n.y,0,176,hit)&&hit.t<160;
-            float chance=0.16f*amount*std::clamp((t-0.25f)*1.8f,0.0f,1.0f)*affinity*(narrow?1.6f:1.0f)*(1+machine[f.sector])*(1-0.65f*c)*std::min(1.0f,f.length/128);
+            float chance=0.34f*amount*std::clamp((t-0.15f)*2.0f,0.0f,1.0f)*affinity*(narrow?1.6f:1.0f)*(1+machine[f.sector])*(1-0.65f*c)*std::min(1.0f,f.length/128);
             if(!rng.chance(chance))continue;
             float s=rng.range(4.0f,std::max(4.5f,f.length*0.5f));
             float room=f.ceil-f.floor;
