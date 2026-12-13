@@ -48,10 +48,13 @@ struct PropClass { const char *name; int cat; int flags; };
 
 enum Kind { K_PEBBLES,K_CHUNKS,K_CONCRETE,K_BONE,K_BONEPILE,K_SKULL,K_CANDLES,K_BOLTS,K_CAN,K_CANISTER,K_COIL,K_FLESH,K_STALAGMITE,
             // [personal] Research clutter (detail_props_research.inc).
-            K_GLASSWARE,K_BINDER,K_KEYBOARD,K_MONITOR,K_CARTRIDGE,K_STOOL,K_CRATEBITS,K_CASINGS,K_WIRES,K_PAPERBALL,K_COUNT };
-constexpr int K_RESEARCH=K_GLASSWARE;
+            K_GLASSWARE,K_BINDER,K_KEYBOARD,K_MONITOR,K_CARTRIDGE,K_STOOL,K_CRATEBITS,K_CASINGS,K_WIRES,K_PAPERBALL,
+            // [personal] Stone debris (detail_props_stone.inc).
+            K_COBBLE,K_STONEPILE,K_GRAVEL,K_BOULDER,K_FRESH,K_COUNT };
+constexpr int K_RESEARCH=K_GLASSWARE,K_STONE=K_COBBLE;
 const char *kindNames[K_COUNT]={"pebbles","chunks","concrete","bone","bonepile","skull","candles","bolts","can","canister","coil","flesh","stalagmite",
-                                "glassware","binder","keyboard","monitor","cartridges","stool","cratebits","casings","wires","paperball"};
+                                "glassware","binder","keyboard","monitor","cartridges","stool","cratebits","casings","wires","paperball",
+                                "cobble","stonepile","gravel","boulder","fragments"};
 constexpr int variants=6;
 constexpr int keyBase=-60000000; // image and voxel mesh keys: keyBase-index (see images in scene3d.h)
 
@@ -393,6 +396,7 @@ Grid stalagmite(Rng &rng,Rgb base) {
     return g;
 }
 #include "detail_props_research.inc"
+Grid stoneModel(int kind,Rng &rng,int color); // [personal] detail_props_stone.inc
 
 // A built model: the voxel mesh (doomvoxel's greedy faces), its palette atlas,
 // where it stands (pivot at the bottom centre) and how far it reaches.
@@ -440,6 +444,10 @@ doomvoxel::Model meshGrid(const Grid &g) {
 }
 Rgb loud(int kind) {
     static const Rgb colors[K_RESEARCH]={{1,0,1},{1,0,1},{1,0.3f,0.8f},{0,1,1},{0,1,1},{0,0.8f,1},{1,1,0},{0,1,0},{0,1,0},{0.3f,1,0.3f},{0,1,0},{1,0,0},{1,0.5f,0}};
+    if(kind>=K_STONE) { // [personal] stone debris: lime, olive, sand, violet, salmon
+        static const Rgb stone[K_COUNT-K_STONE]={{0.75f,1,0.2f},{0.45f,0.75f,0.1f},{1,0.9f,0.5f},{0.8f,0.5f,1},{1,0.6f,0.55f}};
+        return stone[kind-K_STONE];
+    }
     if(kind>=K_RESEARCH)return kind==K_GLASSWARE?Rgb{0.3f,0.5f,1}:kind==K_CASINGS?Rgb{1,0.85f,0.4f}:Rgb{1,1,1}; // research clutter: blue glass, gold casings, white
     return colors[kind];
 }
@@ -473,6 +481,7 @@ int modelFor(int kind,int variant,int color,bool debug) {
         case K_CASINGS: return casings(rng);
         case K_WIRES: return wires(rng);
         case K_PAPERBALL: return paperBall(rng);
+        case K_COBBLE: case K_STONEPILE: case K_GRAVEL: case K_BOULDER: case K_FRESH: return stoneModel(kind,rng,color);
         default: return stalagmite(rng,base);
         }
     }();
@@ -551,14 +560,16 @@ bool doorSpecial(int s) {return s==1||s==26||s==27||s==28||(s>=31&&s<=34)||s==11
 bool teleportSpecial(int s) {return s==39||s==97||s==125||s==126;}
 bool damagingSector(int special) {return special==4||special==5||special==7||special==11||special==16;}
 
-int settingsKey() {return (settings.detailProps?1+(int)std::lround(std::clamp(settings.detailPropsAmount,0.0f,3.0f)*100):0)+1000*(int)std::lround(researchClutterAmount()*100);}
+unsigned stoneSettingsKey(); // [personal] detail_props_stone.inc
+float stoneAmount();
+int settingsKey() {return (int)(((settings.detailProps?1+(int)std::lround(std::clamp(settings.detailPropsAmount,0.0f,3.0f)*100):0)+1000*(int)std::lround(researchClutterAmount()*100))^(stoneSettingsKey()*2654435761u));}
 
 struct Keep { float x,y,low,tall; };
 struct Builder {
     uint32_t seed;float amount;
     std::vector<char> eligible;std::vector<float> sectorHell;float mapHell=0;
     std::vector<Keep> keeps;std::vector<int> specialLines;
-    std::array<int,K_COUNT> counts{};size_t cap=0,researchCap=0,researchPlaced=0;std::array<int,7> fails{};
+    std::array<int,K_COUNT> counts{};size_t cap=0,researchCap=0,researchPlaced=0,stoneCap=0,stonePlaced=0;std::array<int,7> fails{};
 
     // The hell share of an area, from the shared corruption gradient
     // (corruption.cpp): nothing in a clean base, 1 from C 0.9 up.
@@ -571,10 +582,10 @@ struct Builder {
     }
     // Tries a prop at (x,y) in sector; false (nothing placed) when any rule fails.
     bool place(int kind,float x,float y,int sector,uint32_t h,int color=0) {
-        bool research=kind>=K_RESEARCH;
-        if((research?researchPlaced>=researchCap:props.size()-researchPlaced>=cap)||sector<0||sector>=numsectors||!eligible[sector]){++fails[0];return false;}
+        bool research=kind>=K_RESEARCH&&kind<K_STONE,stone=kind>=K_STONE;
+        if((research?researchPlaced>=researchCap:stone?stonePlaced>=stoneCap:props.size()-researchPlaced-stonePlaced>=cap)||sector<0||sector>=numsectors||!eligible[sector]){++fails[0];return false;}
         int variant=(int)(hash32(h^0x5bd1e995u)%variants);
-        if(kind!=K_PEBBLES&&kind!=K_CHUNKS&&kind!=K_CONCRETE&&kind!=K_STALAGMITE)color=0;
+        if(kind!=K_PEBBLES&&kind!=K_CHUNKS&&kind!=K_CONCRETE&&kind!=K_STALAGMITE&&!stone)color=0;
         const PropModel &m=*models[modelFor(kind,variant,color,false)];
         const sector_t &s=sectors[sector];
         if(units(s.ceilingheight-s.floorheight)<m.height+40){++fails[1];return false;}
@@ -597,9 +608,10 @@ struct Builder {
             if(d<m.radius+12||(p.kind==kind&&d<40)){++fails[6];return false;}
         }
         Prop p{x,y,unitOf(hash32(h^0x27d4eb2fu))*2*(float)doomPi,sector,kind,variant,color};
-        props.push_back(p);++counts[kind];researchPlaced+=research;return true;
+        props.push_back(p);++counts[kind];researchPlaced+=research;stonePlaced+=stone;return true;
     }
 };
+#include "detail_props_stone.inc"
 
 void build() {
     props.clear();
@@ -607,7 +619,7 @@ void build() {
     Builder b;
     b.amount=settings.detailProps?std::clamp(settings.detailPropsAmount,0.0f,3.0f):0.0f;
     const float ramount=researchClutterAmount();
-    if(b.amount<=0&&ramount<=0)return;
+    if(b.amount<=0&&ramount<=0&&stoneAmount()<=0)return;
     b.researchCap=(size_t)std::lround(90*ramount);
     int lump=mapLump();
     b.seed=mapHash(lump)^0x7a3c91e5u;
@@ -883,9 +895,10 @@ void build() {
         }
         b.place(kind,x,y,sector,hk,color);
     }
+    stoneDebris(b,atVertex); // [personal]
     if(ramount>0) {
         std::string research;
-        for(int k=K_RESEARCH;k<K_COUNT;++k){research+=k>K_RESEARCH?", ":" ";research+=kindNames[k];research+=' ';research+=std::to_string(b.counts[k]);}
+        for(int k=K_RESEARCH;k<K_STONE;++k){research+=k>K_RESEARCH?", ":" ";research+=kindNames[k];research+=' ';research+=std::to_string(b.counts[k]);}
         fprintf(stderr,"3D research clutter (props): %zu of %zu:%s.\n",b.researchPlaced,b.researchCap,research.c_str());
     }
     std::string summary;
@@ -916,7 +929,7 @@ std::vector<Vertex> detailPropMesh(int key) {
     return result;
 }
 void detailPropsDraw(const Uniforms &camera) {
-    if(!(settings.detailProps||researchClutterAmount()>0)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||numsectors<=0)return;
+    if(!(settings.detailProps||researchClutterAmount()>0||stoneAmount()>0)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||numsectors<=0)return;
     if(builtLevel!=r_levelserial||builtKey!=settingsKey()) {
         builtLevel=r_levelserial;builtKey=settingsKey();
         try {build();}catch(const std::exception &e){props.clear();fprintf(stderr,"3D detail props: %s\n",e.what());}

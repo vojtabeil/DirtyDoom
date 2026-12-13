@@ -187,6 +187,21 @@ static int CompareSpoke(const void *a, const void *b)
     return x->angle < y->angle ? -1 : x->angle > y->angle ? 1 : (int)(x->line - y->line);
 }
 
+/* [personal] Chips carved this level, for stone debris (scene3d/detail_props_stone.inc). */
+typedef struct { float x, y, ox, oy, z; int texture; } chip_t;
+static chip_t chips[256];
+static int chipCount;
+static unsigned chipSerial;
+int P_DemolishChipCount(void) { return chipCount; }
+unsigned P_DemolishChipSerial(void) { return chipSerial; }
+int P_DemolishChip(int index, float *x, float *y, float *outx, float *outy, float *z, int *texture)
+{
+    if (index < 0 || index >= chipCount) return 0;
+    *x = chips[index].x; *y = chips[index].y; *outx = chips[index].ox; *outy = chips[index].oy;
+    *z = chips[index].z; *texture = chips[index].texture;
+    return 1;
+}
+
 /* Cuts accepted by SV_Carve that already existed (a loaded save holds them). */
 static int presentCuts;
 static int Carve(const float point[6], float radius, float depth, float stretch)
@@ -245,6 +260,12 @@ static int CarveCorner(const corner_t *c, unsigned seed, int amount)
         point[3] = -bx; point[4] = -by; point[5] = 0;
         if (Carve(point, radius, depth, stretch)) {
             ++made;
+            if (k == 0 && chipCount < (int)(sizeof(chips) / sizeof(chips[0]))) {
+                chip_t *r = &chips[chipCount++];
+                r->x = vx; r->y = vy; r->ox = -bx; r->oy = -by; r->z = (float)zk;
+                r->texture = sides[c->a->sidenum[0]].midtexture;
+                ++chipSerial;
+            }
             if (M_CheckParm((char *)"-demolishlog"))
                 printf("autodemolish: corner v%d at %.0f %.0f z %d (floor %d) wedge %d r %.1f d %.1f out %.2f %.2f\n",
                        c->vertex, vx, vy, zk, c->zlo, c->wedge, radius, depth, -bx, -by);
@@ -292,6 +313,7 @@ void P_AutoDemolish(void)
     char mapname[9];
     int lumpnum;
 
+    chipCount = 0; ++chipSerial;
     if (!p_autodemolish || !SV_MapMode() || netgame || demoplayback || demorecording) return;
     if (!SV_Active() || !p_breakablewalls || numvertexes <= 0 || numlines <= 0) return;
     if (gamemode == commercial) snprintf(mapname, sizeof(mapname), "MAP%02d", gamemap);
