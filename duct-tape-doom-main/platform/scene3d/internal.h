@@ -686,6 +686,9 @@ void wearShutdown();
 struct AutoDetailRecord { int sector; std::array<float,4> a,b; };
 const std::vector<AutoDetailRecord> &autoDetailRecords();
 void autoDetailShutdown();
+// [personal] detail_cards.cpp: deterministic visual cards (cobwebs, cables, chains, debris, posters, stripes).
+void buildDetailCards(const Uniforms &camera);
+void detailCardsShutdown();
 
 // exposure.cpp
 void exposureShutdown();

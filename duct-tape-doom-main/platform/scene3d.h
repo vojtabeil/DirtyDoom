@@ -155,6 +155,8 @@ struct Settings {
     int autoDetail=1; // [personal] Generated wear: grime, waterlines, soot, blood stains, puddles.
     float autoDetailAmount=0.6f; // [personal] Its strength (0-1.5).
     int autoDetailDebug=0; // [personal] Paint generated wear in loud colours to check placement.
+    int detailCards=1; // [personal] Detail cards: cobwebs, cables, chains, floor debris, posters and hazard stripes placed from the map.
+    float detailCardsAmount=0.5f; // [personal] How many detail cards (0-1.5; 0.5 subtle).
     int windowStreaks=1; // Dark rain runs down the outside walls below windows, rusty on metal; inside too once rain blows through a broken one.
     int playerShadow=1; // The player's own sprite shadow from the sun or a strong light.
     int doorLight=1; // Light from a bright room spills through a door as it opens.
