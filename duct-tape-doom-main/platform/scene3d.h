@@ -185,7 +185,7 @@ struct Settings {
     int keyArena=0,arenaRadius=512,monsterRecovery=1,boostChaingun=0;
     int doorBlowout=0;
     int keyDoorShield=1,switchDoorShield=1;
-    int wallDamage=250;
+    int wallDamage=80; // [personal] was 250; first hits only scar (solid_runtime.cpp)
     int deeperDig=0;
     int monsterSurfaceDamage=1;
     int playerSurfaceDamage=1;

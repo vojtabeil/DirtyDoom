@@ -774,10 +774,7 @@ P_KillMobj
     {
 	P_PhotoEvent(16,target);
 	P_SetMobjState (target, target->info->xdeathstate);
-        if(!target->player && (target->info->flags&MF_COUNTKILL) && doom_toasty_gib(&toasty_state,r_levelserial)) {
-            p_toasty_tic=leveltime;
-            ++p_toasty_serial;
-        }
+        /* [personal] Toasty popup removed. */
     }
     else
 	P_SetMobjState (target, target->info->deathstate);

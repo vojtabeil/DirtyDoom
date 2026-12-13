@@ -318,7 +318,8 @@ static void impact(float *point,int owner,float radius,float depth=0){
   if(!p_breakablewalls)return;
   int sector=-1,plane=0;float anchor=0;
   lab::Vec origin{point[0],point[1],point[2]},inward{-point[3],-point[4],-point[5]};
-  float gain=std::abs(point[5])>.8f?1.f:std::clamp(float(p_wall_damage)/100,1.f,5.f);
+  // [personal] Allow wall damage below 100% (was clamped to 1-5); floors and ceilings never above 100%.
+  float gain=std::abs(point[5])>.8f?std::clamp(float(p_wall_damage)/100,.25f,1.f):std::clamp(float(p_wall_damage)/100,.25f,5.f);
   float stretch=depth>0?std::max(.01f,depth*2/radius)*gain:gain;
   lab::Vec center=origin+inward*(depth>0?-depth*gain:radius*.4f*gain);
   // Include the entire anisotropic cut and its inward offset, not just the hit.
@@ -332,15 +333,20 @@ static void impact(float *point,int owner,float radius,float depth=0){
    point[0],point[1],point[2],point[3],point[4],point[5],sector,plane,anchor);
   float cap=1e9f;
   bool door=sector>=0&&plane==1&&std::abs(point[5])<.5f;
-  if(!(door?p_breachdoors:p_throughwalls)){
+  // [personal] A hit on undamaged surface only scars it: the point just in front of the hit was air in the
+  // original map, so this is not the floor of an earlier crater. It keeps a thick backing layer and stays shallow;
+  // only repeated hits into the same crater can break through walls and doors.
+  bool firstHit=mapWorld.originalDepth(origin-inward*1.5f)<=0;
+  if(firstHit||!(door?p_breachdoors:p_throughwalls)){
    // Retain a backing layer before the next original air interval. This
    // stops a cosmetic crater silently opening a shortcut with breaches off.
    bool entered=false;
    for(float d=1;d<=P_GlobalDigMaxDepth()+4;d+=2){
     float solid=mapWorld.originalDepth(origin+inward*d);
     if(solid>0)entered=true;
-    else if(entered){cap=std::max(0.f,d-4);break;}
+    else if(entered){cap=std::max(0.f,d-(firstHit?8:4));break;}
    }
+   if(firstHit)cap=std::min(cap,12.f);
   }
   auto blastStart=std::chrono::steady_clock::now();
   bool applied=mapWorld.blast(center,radius,sector,plane,anchor,origin,inward,cap,float(P_GlobalDigMaxDepth()),stretch);

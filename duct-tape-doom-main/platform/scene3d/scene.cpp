@@ -171,7 +171,7 @@ void applySettings() {
     p_deeperdig=settings.deeperDig;
     p_monster_surface_damage=settings.monsterSurfaceDamage;
     p_player_surface_damage=settings.playerSurfaceDamage;
-    p_wall_damage=std::clamp(settings.wallDamage,100,500);
+    p_wall_damage=std::clamp(settings.wallDamage,25,500); // [personal] allow below 100%
     sv_chain_collapses=settings.chainCollapses;sv_hanging_fragments=settings.hangingFragments;sv_collapse_size=settings.collapseSize;
     if(p_fluidweapons!=settings.fluidWeapons||p_fluidmonsters!=settings.fluidMonsters) {
         P_FluidReset();resetWeaponPositions();
