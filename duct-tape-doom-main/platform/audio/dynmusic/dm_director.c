@@ -25,6 +25,7 @@
 
 extern int snd_MusicVolume;
 
+static int in_menu; /* [personal] title screen / attract demos */
 static int in_level, last_tic = -1, tier, candidate, candidate_tics, tier_tic, below_tics;
 static int prev_health, prev_kills, prev_secrets, secret_calm;
 static float heat, threat;
@@ -57,6 +58,13 @@ static void parse_script(void) {
 void DynDirector_LevelStart(void) {
     player_t *p = &players[consoleplayer];
     parse_script();
+    /* [personal] an attract-loop demo loads its level with precache off: that is still the main menu */
+    if ((!precache || demoplayback) && !singledemo) {
+        in_level = 0;
+        if (!in_menu) { in_menu = 1; DynMusic_MenuStart(); }
+        return;
+    }
+    in_menu = 0;
     in_level = 1;
     last_tic = -1;
     tier = DYNMUSIC_AMBIENT;
@@ -165,7 +173,13 @@ void DynDirector_Update(void) {
     int mode = DynMusic_Mode();
     if (!script_parsed) parse_script();
     DynMusic_SetGameVolume(snd_MusicVolume / 15.0f);
-    if (!in_level) return;
+    if (!in_level) {
+        /* [personal] main menu: the title screen and its demo loop */
+        int menu = gamestate == GS_DEMOSCREEN || (demoplayback && !singledemo);
+        if (menu && !in_menu) { in_menu = 1; DynMusic_MenuStart(); }
+        else if (!menu && gamestate != GS_LEVEL) in_menu = 0;
+        return;
+    }
     if (gamestate != GS_LEVEL || gameaction == ga_completed || gameaction == ga_victory || gameaction == ga_worlddone) {
         in_level = 0;
         DynMusic_LevelEnd();
