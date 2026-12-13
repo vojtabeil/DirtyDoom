@@ -27,6 +27,12 @@
    doors, lifts, teleporters), 64 from items, player starts and teleport
    destinations, 128 from keys; clear of decorations and every wall.
 
+   [personal] Research clutter (detail_props_research.inc; researchClutter,
+   researchClutterAmount, own cap): lab glassware, binders, keyboards, broken
+   monitors, data cartridges, toppled stools, crate planks, wire bundles and
+   crumpled paper at wall feet of research rooms (researchSectors()), spent
+   casings by dead and living soldiers.
+
    Settings: detailProps (on/off), detailPropsAmount (density, 1 = subtle);
    autoDetailDebug paints them in loud colours (a colour per kind). */
 #include "internal.h"
@@ -40,8 +46,12 @@ enum { PF_BONES=1,PF_SACRED=2,PF_PENTAGRAM=4,PF_CORRUPT=8,PF_CAVE=16,PF_RUBBLE=3
 struct PropClass { const char *name; int cat; int flags; };
 #include "detail_props_classes.inc"
 
-enum Kind { K_PEBBLES,K_CHUNKS,K_CONCRETE,K_BONE,K_BONEPILE,K_SKULL,K_CANDLES,K_BOLTS,K_CAN,K_CANISTER,K_COIL,K_FLESH,K_STALAGMITE,K_COUNT };
-const char *kindNames[K_COUNT]={"pebbles","chunks","concrete","bone","bonepile","skull","candles","bolts","can","canister","coil","flesh","stalagmite"};
+enum Kind { K_PEBBLES,K_CHUNKS,K_CONCRETE,K_BONE,K_BONEPILE,K_SKULL,K_CANDLES,K_BOLTS,K_CAN,K_CANISTER,K_COIL,K_FLESH,K_STALAGMITE,
+            // [personal] Research clutter (detail_props_research.inc).
+            K_GLASSWARE,K_BINDER,K_KEYBOARD,K_MONITOR,K_CARTRIDGE,K_STOOL,K_CRATEBITS,K_CASINGS,K_WIRES,K_PAPERBALL,K_COUNT };
+constexpr int K_RESEARCH=K_GLASSWARE;
+const char *kindNames[K_COUNT]={"pebbles","chunks","concrete","bone","bonepile","skull","candles","bolts","can","canister","coil","flesh","stalagmite",
+                                "glassware","binder","keyboard","monitor","cartridges","stool","cratebits","casings","wires","paperball"};
 constexpr int variants=6;
 constexpr int keyBase=-60000000; // image and voxel mesh keys: keyBase-index (see images in scene3d.h)
 
@@ -382,6 +392,7 @@ Grid stalagmite(Rng &rng,Rgb base) {
     stones(g,rng,base*0.85f,rng.range(1,3),1);
     return g;
 }
+#include "detail_props_research.inc"
 
 // A built model: the voxel mesh (doomvoxel's greedy faces), its palette atlas,
 // where it stands (pivot at the bottom centre) and how far it reaches.
@@ -428,7 +439,8 @@ doomvoxel::Model meshGrid(const Grid &g) {
     return doomvoxel::decode(data);
 }
 Rgb loud(int kind) {
-    static const Rgb colors[K_COUNT]={{1,0,1},{1,0,1},{1,0.3f,0.8f},{0,1,1},{0,1,1},{0,0.8f,1},{1,1,0},{0,1,0},{0,1,0},{0.3f,1,0.3f},{0,1,0},{1,0,0},{1,0.5f,0}};
+    static const Rgb colors[K_RESEARCH]={{1,0,1},{1,0,1},{1,0.3f,0.8f},{0,1,1},{0,1,1},{0,0.8f,1},{1,1,0},{0,1,0},{0,1,0},{0.3f,1,0.3f},{0,1,0},{1,0,0},{1,0.5f,0}};
+    if(kind>=K_RESEARCH)return kind==K_GLASSWARE?Rgb{0.3f,0.5f,1}:kind==K_CASINGS?Rgb{1,0.85f,0.4f}:Rgb{1,1,1}; // research clutter: blue glass, gold casings, white
     return colors[kind];
 }
 int modelFor(int kind,int variant,int color,bool debug) {
@@ -451,6 +463,16 @@ int modelFor(int kind,int variant,int color,bool debug) {
         case K_CANISTER: return canister(rng);
         case K_COIL: return coil(rng);
         case K_FLESH: return flesh(rng);
+        case K_GLASSWARE: return glassware(rng);
+        case K_BINDER: return binder(rng);
+        case K_KEYBOARD: return keyboard(rng);
+        case K_MONITOR: return monitor(rng);
+        case K_CARTRIDGE: return cartridges(rng);
+        case K_STOOL: return stool(rng);
+        case K_CRATEBITS: return crateBits(rng);
+        case K_CASINGS: return casings(rng);
+        case K_WIRES: return wires(rng);
+        case K_PAPERBALL: return paperBall(rng);
         default: return stalagmite(rng,base);
         }
     }();
@@ -529,14 +551,14 @@ bool doorSpecial(int s) {return s==1||s==26||s==27||s==28||(s>=31&&s<=34)||s==11
 bool teleportSpecial(int s) {return s==39||s==97||s==125||s==126;}
 bool damagingSector(int special) {return special==4||special==5||special==7||special==11||special==16;}
 
-int settingsKey() {return settings.detailProps?1+(int)std::lround(std::clamp(settings.detailPropsAmount,0.0f,3.0f)*100):0;}
+int settingsKey() {return (settings.detailProps?1+(int)std::lround(std::clamp(settings.detailPropsAmount,0.0f,3.0f)*100):0)+1000*(int)std::lround(researchClutterAmount()*100);}
 
 struct Keep { float x,y,low,tall; };
 struct Builder {
     uint32_t seed;float amount;
     std::vector<char> eligible;std::vector<float> sectorHell;float mapHell=0;
     std::vector<Keep> keeps;std::vector<int> specialLines;
-    std::array<int,K_COUNT> counts{};size_t cap=0;std::array<int,7> fails{};
+    std::array<int,K_COUNT> counts{};size_t cap=0,researchCap=0,researchPlaced=0;std::array<int,7> fails{};
 
     float hellAt(int sector) const {return std::clamp(0.45f*mapHell+0.55f*sectorHell[sector],0.0f,1.0f);}
     int colorFor(Rgb c) {
@@ -547,7 +569,8 @@ struct Builder {
     }
     // Tries a prop at (x,y) in sector; false (nothing placed) when any rule fails.
     bool place(int kind,float x,float y,int sector,uint32_t h,int color=0) {
-        if(props.size()>=cap||sector<0||sector>=numsectors||!eligible[sector]){++fails[0];return false;}
+        bool research=kind>=K_RESEARCH;
+        if((research?researchPlaced>=researchCap:props.size()-researchPlaced>=cap)||sector<0||sector>=numsectors||!eligible[sector]){++fails[0];return false;}
         int variant=(int)(hash32(h^0x5bd1e995u)%variants);
         if(kind!=K_PEBBLES&&kind!=K_CHUNKS&&kind!=K_CONCRETE&&kind!=K_STALAGMITE)color=0;
         const PropModel &m=*models[modelFor(kind,variant,color,false)];
@@ -572,16 +595,18 @@ struct Builder {
             if(d<m.radius+12||(p.kind==kind&&d<40)){++fails[6];return false;}
         }
         Prop p{x,y,unitOf(hash32(h^0x27d4eb2fu))*2*(float)doomPi,sector,kind,variant,color};
-        props.push_back(p);++counts[kind];return true;
+        props.push_back(p);++counts[kind];researchPlaced+=research;return true;
     }
 };
 
 void build() {
     props.clear();
-    if(!settings.detailProps||numsectors<=0)return;
+    if(numsectors<=0)return;
     Builder b;
-    b.amount=std::clamp(settings.detailPropsAmount,0.0f,3.0f);
-    if(b.amount<=0)return;
+    b.amount=settings.detailProps?std::clamp(settings.detailPropsAmount,0.0f,3.0f):0.0f;
+    const float ramount=researchClutterAmount();
+    if(b.amount<=0&&ramount<=0)return;
+    b.researchCap=(size_t)std::lround(90*ramount);
     int lump=mapLump();
     b.seed=mapHash(lump)^0x7a3c91e5u;
     b.cap=(size_t)std::lround(100+170*std::min(b.amount,2.0f));
@@ -692,6 +717,24 @@ void build() {
             if(b.place(kind,x,y,sectorAt(x,y),ha,color))break;
         }
     }
+    // [personal] Research clutter: spent casings by dead and living soldiers.
+    const std::vector<ResearchSector> &rooms=researchSectors();
+    auto roomScore=[&](int s){return s>=0&&s<(int)rooms.size()?rooms[s].score:0.0f;};
+    if(ramount>0)for(const MapThing &t:things) {
+        if(t.flags&16)continue;
+        bool corpse=t.type==10||t.type==12||t.type==15||t.type==18||t.type==19,soldier=t.type==3004||t.type==9||t.type==65;
+        if(!corpse&&!soldier)continue;
+        int sector=sectorAt((float)t.x,(float)t.y);
+        if(sector<0||sector>=numsectors||!b.eligible[sector])continue;
+        uint32_t h=hash32(b.seed^(uint32_t)(t.x*73856093)^(uint32_t)(t.y*19349663)^0xca5e5u);
+        if(unitOf(h)>=std::min(1.0f,(corpse?0.5f:0.2f)*(0.35f+0.65f*roomScore(sector))*ramount))continue;
+        for(int attempt=0;attempt<5;++attempt) {
+            uint32_t ha=hash32(h+(uint32_t)attempt*0x632be5abu);
+            float angle=unitOf(ha)*2*(float)doomPi,dist=(soldier?40:22)+unitOf(ha>>7)*24;
+            float x=t.x+std::cos(angle)*dist,y=t.y+std::sin(angle)*dist;
+            if(b.place(K_CASINGS,x,y,sectorAt(x,y),ha))break;
+        }
+    }
     // Candle groups along the edges of pentagram floors.
     for(int i=0;i<numsectors;++i) {
         if(!b.eligible[i]||!(flatClass(sectors[i].floorpic).flags&PF_PENTAGRAM))continue;
@@ -755,6 +798,32 @@ void build() {
             }
         }
         float hellish=b.hellAt(sector);
+        // [personal] Research clutter at wall feet in labs and offices: by
+        // computers keyboards, monitors, cartridges; elsewhere glassware,
+        // binders, crumpled paper, stools, planks, wires.
+        if(ramount>0&&roomScore(sector)>0.02f) {
+            char name[9]={};if(texture>0)R_TextureName(texture,name);
+            bool computer=!strncmp(name,"COMP",4)||!strncmp(name,"SPACEW",6)||!strcmp(name,"PLANET1"),crate=!strncmp(name,"CRAT",4);
+            float p=(computer?0.30f:crate?0.08f:wall.cat==CAT_TECH||wall.cat==CAT_METAL?0.07f:0.03f)*roomScore(sector)*ramount*(corner?1.8f:1.0f);
+            uint32_t hr=hash32(b.seed^(uint32_t)(slot.line*4+slot.side)*0x7feb352du^(uint32_t)slot.k*0x846ca68bu^0x3e5ea7c1u);
+            if(unitOf(hr)<p) {
+                float v=unitOf(hash32(hr^0x11u));
+                int kind=computer?(v<0.25f?K_KEYBOARD:v<0.42f?K_MONITOR:v<0.62f?K_CARTRIDGE:v<0.77f?K_BINDER:v<0.9f?K_WIRES:K_GLASSWARE):
+                         crate?(v<0.4f?K_CRATEBITS:v<0.6f?K_BINDER:v<0.8f?K_WIRES:K_PAPERBALL):
+                         (v<0.2f?K_GLASSWARE:v<0.38f?K_BINDER:v<0.56f?K_PAPERBALL:v<0.66f?K_STOOL:v<0.74f?K_CRATEBITS:v<0.84f?K_WIRES:v<0.92f?K_CARTRIDGE:K_KEYBOARD);
+                if(rooms[sector].burnt>0.5f&&(kind==K_BINDER||kind==K_PAPERBALL))kind=K_CRATEBITS;
+                float radius=models[modelFor(kind,(int)(hash32(hr^0x5bd1e995u)%variants),0,false)]->radius;
+                float depth=radius+2+unitOf(hr>>12)*8,x,y;
+                if(corner) {
+                    float along=radius+3+unitOf(hr>>9)*6;
+                    x=cornerX+ux*alongSign*along+nx*depth;y=cornerY+uy*alongSign*along+ny*depth;
+                } else {
+                    float t=std::clamp(((slot.k+0.5f)*length/slotsHere+(unitOf(hr>>4)-0.5f)*14)/length,0.0f,1.0f);
+                    x=ax+dx*t+nx*depth;y=ay+dy*t+ny*depth;
+                }
+                b.place(kind,x,y,sector,hr);
+            }
+        }
         float rubble=0.04f,bones=0,tech=0,fleshP=0,stump=0,candle=0;
         switch(wall.cat) {
         case CAT_STONE: case CAT_ROCK: case CAT_HELL: rubble*=1.6f;break;
@@ -811,6 +880,11 @@ void build() {
         }
         b.place(kind,x,y,sector,hk,color);
     }
+    if(ramount>0) {
+        std::string research;
+        for(int k=K_RESEARCH;k<K_COUNT;++k){research+=k>K_RESEARCH?", ":" ";research+=kindNames[k];research+=' ';research+=std::to_string(b.counts[k]);}
+        fprintf(stderr,"3D research clutter (props): %zu of %zu:%s.\n",b.researchPlaced,b.researchCap,research.c_str());
+    }
     std::string summary;
     for(int k=0;k<K_COUNT;++k)if(b.counts[k]){summary+=' ';summary+=kindNames[k];summary+='=';summary+=std::to_string(b.counts[k]);}
     if(M_CheckParm((char*)"-detailpropslog"))fprintf(stderr,"  %d of %d sectors eligible; rejected: cap/sector %d height %d outside %d wall %d special %d keep-clear %d spacing %d\n",(int)std::count(b.eligible.begin(),b.eligible.end(),1),numsectors,b.fails[0],b.fails[1],b.fails[2],b.fails[3],b.fails[4],b.fails[5],b.fails[6]);
@@ -839,7 +913,7 @@ std::vector<Vertex> detailPropMesh(int key) {
     return result;
 }
 void detailPropsDraw(const Uniforms &camera) {
-    if(!settings.detailProps||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||numsectors<=0)return;
+    if(!(settings.detailProps||researchClutterAmount()>0)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||numsectors<=0)return;
     if(builtLevel!=r_levelserial||builtKey!=settingsKey()) {
         builtLevel=r_levelserial;builtKey=settingsKey();
         try {build();}catch(const std::exception &e){props.clear();fprintf(stderr,"3D detail props: %s\n",e.what());}
@@ -855,7 +929,7 @@ void detailPropsDraw(const Uniforms &camera) {
         if(index<0)index=modelFor(p.kind,p.variant,p.color,debug);
         PropModel &pm=*models[index];
         const sector_t *sector=&sectors[p.sector];
-        float z=floorZ(sector);
+        float z=detailFloorZ(sector,p.x,p.y);
         if(ceilZ(sector)-z<pm.height+2)continue;
         float dz=z+pm.height*0.5f-camera.eye[2],r=pm.radius+2;
         float ahead=dx*camera.forward[0]+dy*camera.forward[1]+dz*camera.forward[2];

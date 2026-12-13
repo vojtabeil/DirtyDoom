@@ -21,7 +21,13 @@
    special walls. In solid-map mode a card disappears once a crater reaches
    it. Settings: detailCards, detailCardsAmount; autoDetailDebug paints them
    in loud colours (webs magenta, cables cyan, chains yellow, debris green,
-   posters orange, stripes red). */
+   posters orange, stripes red).
+   [personal] Research clutter (detail_cards_research.inc; settings
+   researchClutter, researchClutterAmount, independent of detailCards):
+   broken glass, sheets of print, torn scraps, document fans, clipboards,
+   folders, blood-stained and burnt papers in labs and offices, by
+   computers, desks, doors and corpses, trails down corridors, glass under
+   windows; debug: glass blue, papers white, bloody/burnt pink. */
 #include "internal.h"
 #include "../../../scene.h"
 #include "../../../map_world.h"
@@ -151,7 +157,10 @@ std::vector<Clear> keepClear(int lump) {
 // clear of walls, lumps, blood and ragdoll cards.
 constexpr int detailKeyBase=-0x48000000;
 enum { V_WEB=0,V_WEBS=4,V_EDGE=4,V_EDGES=2,V_CABLE=6,V_CABLES=6,V_CHAIN=12,V_HOOK=13,V_PAPER=14,V_PAPERS=3,V_LITTER=17,V_LITTERS=2,
-       V_DUST=19,V_BONE=20,V_BONES=3,V_ASH=23,V_ASHES=2,V_PEBBLE=25,V_POSTER=26,V_POSTERS=4,V_STRIPE=30,V_COUNT=31 };
+       V_DUST=19,V_BONE=20,V_BONES=3,V_ASH=23,V_ASHES=2,V_PEBBLE=25,V_POSTER=26,V_POSTERS=4,V_STRIPE=30,
+       // [personal] Research clutter (detail_cards_research.inc).
+       V_GLASS=31,V_GLASSES=4,V_BLOWN=35,V_BLOWNS=2,V_SHEET=37,V_SHEETS=4,V_SCRAP=41,V_SCRAPS=2,V_FAN=43,V_FANS=2,V_CLIP=45,V_FOLDER=46,
+       V_BLOODY=47,V_BLOODIES=2,V_BURNT=49,V_BURNTS=2,V_COUNT=51 };
 std::unordered_map<uint32_t,byte> nearestCache;
 byte paletteIndex(int r,int g,int b) {
     r=std::clamp(r,0,255);g=std::clamp(g,0,255);b=std::clamp(b,0,255);
@@ -425,8 +434,10 @@ Canvas makeStripe(uint32_t seed) {
     }
     return c;
 }
+#include "detail_cards_research.inc"
 // Loud colour per card type for autoDetailDebug.
 std::array<int,3> debugColor(int variant) {
+    if(variant>=V_GLASS)return variant<V_SHEET?std::array<int,3>{60,130,255}:variant>=V_BLOODY?std::array<int,3>{255,120,120}:std::array<int,3>{255,255,255};
     if(variant<V_EDGE)return {255,0,255};
     if(variant<V_CABLE)return {255,96,255};
     if(variant<V_CHAIN)return {0,255,255};
@@ -442,7 +453,8 @@ Image &cardImage(int variant,bool debug) {
     Canvas c=variant<V_EDGE?makeWeb(variant-V_WEB,seed):variant<V_CABLE?makeEdgeWeb(variant-V_EDGE,seed):variant<V_CHAIN?makeCable(variant-V_CABLE):
              variant==V_CHAIN?makeChain():variant==V_HOOK?makeHook():variant<V_LITTER?makePaper(variant-V_PAPER,seed):
              variant<V_DUST?makeLitter(variant-V_LITTER,seed):variant==V_DUST?makeDust(seed):variant<V_ASH?makeBone(variant-V_BONE,seed):
-             variant<V_PEBBLE?makeAsh(variant-V_ASH,seed):variant==V_PEBBLE?makePebbles(seed):variant<V_STRIPE?makePoster(variant-V_POSTER,seed):makeStripe(seed);
+             variant<V_PEBBLE?makeAsh(variant-V_ASH,seed):variant==V_PEBBLE?makePebbles(seed):variant<V_STRIPE?makePoster(variant-V_POSTER,seed):
+             variant==V_STRIPE?makeStripe(seed):makeResearchArt(variant,seed);
     if(debug) {
         auto loud=debugColor(variant);byte index=idx(loud);
         for(size_t i=0;i+1<c.px.size();i+=2)if(c.px[i+1])c.px[i]=index;
@@ -452,9 +464,14 @@ Image &cardImage(int variant,bool debug) {
 
 // ---------------------------------------------------------------------------
 // The cards of this level.
-enum Kind { K_WEB,K_EDGEWEB,K_CABLE,K_CHAIN,K_DEBRIS,K_POSTER,K_STRIPE,K_KINDS };
+enum Kind { K_WEB,K_EDGEWEB,K_CABLE,K_CHAIN,K_DEBRIS,K_POSTER,K_STRIPE,K_GLASS,K_PAPERS,K_KINDS };
+// [personal] Research clutter types, for the log.
+enum { R_GLASS,R_BLOWN,R_SHEET,R_SCRAP,R_FAN,R_CLIP,R_FOLDER,R_BLOODY,R_BURNT,R_TYPES };
+const char *researchNames[R_TYPES]={"glass","blown glass","sheets","scraps","fans","clipboards","folders","bloody papers","burnt papers"};
+const int researchBase[R_TYPES]={V_GLASS,V_BLOWN,V_SHEET,V_SCRAP,V_FAN,V_CLIP,V_FOLDER,V_BLOODY,V_BURNT};
+const int researchVariants[R_TYPES]={V_GLASSES,V_BLOWNS,V_SHEETS,V_SCRAPS,V_FANS,1,1,V_BLOODIES,V_BURNTS};
 struct Card {
-    int kind=0,sector=0,variant=0;
+    int kind=0,sector=0,variant=0,rtype=-1;
     bool sprite=false,hook=false,hidden=false;
     float x=0,y=0,z=0,reach=0;            // centre and radius for culling and lighting
     size_t first=0,count=0;               // static triangles (vertices), or strand points
@@ -468,7 +485,7 @@ struct Card {
 std::vector<Card> cards;
 std::vector<Vertex> staticVertices;
 std::vector<std::array<float,3>> strandPoints;
-unsigned builtLevel=~0u;int builtKey=-1;unsigned bakedKey=~0u,hiddenRevision=~0u;
+unsigned builtLevel=~0u;int builtKey=-1;unsigned bakedKey=~0u,hiddenRevision=~0u,builtPanes=~0u;
 std::array<int,K_KINDS> kindCounts{};
 
 struct Edge {
@@ -484,7 +501,8 @@ float segmentDistance(Point p,Point a,Point b) {
 }
 int sectorOf(float x,float y) {return int(R_PointInSubsector((fixed_t)(x*FRACUNIT),(fixed_t)(y*FRACUNIT))->sector-sectors);}
 
-int settingsKey() {return settings.detailCards?1+(int)std::lround(std::clamp(settings.detailCardsAmount,0.0f,1.5f)*100):0;}
+float researchAmount() {return settings.researchClutter?std::clamp(settings.researchClutterAmount,0.0f,2.0f):0.0f;}
+int settingsKey() {return (settings.detailCards?1+(int)std::lround(std::clamp(settings.detailCardsAmount,0.0f,1.5f)*100):0)+1000*(int)std::lround(researchAmount()*100);}
 
 void addCheck(Card &card,float x,float y,float z) {if(card.checkCount<3)card.checks[card.checkCount++]={x,y,z};}
 
@@ -496,7 +514,7 @@ void flatCard(Card &card,float cx,float cy,float halfU,float halfV,float angle,f
     Point across={c,s},up={-s,c};
     auto corner=[&](float u,float v){return Point{cx+across.x*u+up.x*v,cy+across.y*u+up.y*v};};
     std::vector<Point> square={corner(-halfU,-halfV),corner(halfU,-halfV),corner(halfU,halfV),corner(-halfU,halfV)};
-    float z=floorZ(&sector);
+    float z=detailFloorZ(&sector,cx,cy);
     card.first=staticVertices.size();
     for(int leaf:sectorFloors[card.sector]) {
         const auto &b=floorBounds[leaf];
@@ -509,7 +527,7 @@ void flatCard(Card &card,float cx,float cy,float halfU,float halfV,float angle,f
         auto vertex=[&](Point p) {
             float u=((p.x-cx)*across.x+(p.y-cy)*across.y+halfU)*texelsU,v=(halfV-((p.x-cx)*up.x+(p.y-cy)*up.y))*texelsV;
             if(flip)u=image.width-u;
-            Vertex out{};out.x=p.x;out.y=p.y;out.z=z;out.u=u;out.v=v;out.mode=sectorMode(&sector);
+            Vertex out{};out.x=p.x;out.y=p.y;out.z=detailFloorZ(&sector,p.x,p.y);out.u=u;out.v=v;out.mode=sectorMode(&sector);
             return out;
         };
         for(size_t n=1;n+1<polygon.size();++n)
@@ -523,8 +541,8 @@ void flatCard(Card &card,float cx,float cy,float halfU,float halfV,float angle,f
 void build() {
     cards.clear();staticVertices.clear();strandPoints.clear();kindCounts={};
     bakedKey=~0u;hiddenRevision=~0u;
-    float scale=std::clamp(settings.detailCardsAmount,0.0f,1.5f)/0.5f;
-    if(!settings.detailCards||scale<=0||numsectors<=0)return;
+    float scale=settings.detailCards?std::clamp(settings.detailCardsAmount,0.0f,1.5f)/0.5f:0.0f,rscale=researchAmount();
+    if((scale<=0&&rscale<=0)||numsectors<=0)return;
     int lump=mapLump();
     uint32_t seed=mapHash(lump);
     std::vector<Clear> clear=keepClear(lump);
@@ -899,12 +917,195 @@ void build() {
             if(card.count)cards.push_back(card);
         });
     }
+    // 6. [personal] Research clutter: broken glass and papers in labs and
+    // offices (computeResearch), more by computers, desks, doors and corpses,
+    // along walls and in corners; trails of dropped sheets down a few
+    // corridors; glass blown in under windows (outside too).
+    if(rscale>0) {
+        const auto &rooms=computeResearch();
+        auto score=[&](int s){return s>=0&&s<(int)rooms.size()?rooms[s].score:0.0f;};
+        const float random=std::numeric_limits<float>::quiet_NaN();
+        auto researchAt=[&](int s,float x,float y,uint32_t own,int type,float angle,float guard) {
+            if(s<0||s>=numsectors||sectorOf(x,y)!=s||!floorOk(s)||guardDistance({x,y})<guard||!clearOf(x,y,8))return;
+            if(type!=R_GLASS&&type!=R_BLOWN&&type!=R_BLOODY&&unit(own,31)<rooms[s].burnt*0.9f)type=R_BURNT;
+            int variant=researchBase[type]+int((own>>5)%(uint32_t)researchVariants[type]);
+            float size=type==R_BLOWN?1.0f:type==R_FAN?0.95f+0.2f*unit(own,22):0.95f+0.35f*unit(own,22);
+            if(angle!=angle)angle=(int)(own%360)*doomPi/180;
+            bool flip=type!=R_BLOWN&&(own&1024);
+            int kind=type<=R_BLOWN?K_GLASS:K_PAPERS;
+            candidate(kind,own,x,y,type==R_BLOWN?20:type==R_FAN?16:9,[=]() {
+                Card card;card.kind=kind;card.sector=s;card.variant=variant;card.rtype=type;
+                const Image &image=cardImage(variant,false);
+                float hu=image.width*0.5f*size,hv=image.height*0.5f*size;
+                flatCard(card,x,y,hu,hv,angle,1/size,1/size,image,flip);
+                if(card.count)cards.push_back(card);
+            });
+        };
+        auto paperType=[&](uint32_t own,bool desk) {
+            float u=unit(own,30);
+            if(desk)return u<0.32f?R_FAN:u<0.55f?R_SHEET:u<0.68f?R_CLIP:u<0.82f?R_FOLDER:R_SCRAP;
+            return u<0.45f?R_SHEET:u<0.72f?R_SCRAP:u<0.84f?R_FAN:u<0.93f?R_FOLDER:R_CLIP;
+        };
+        // 6a. Wall feet: computer walls and desks (smashed screens, spilled
+        // files), crates, then any wall of a research room; corners collect more.
+        for(int i=0;i<(int)edges.size();++i) {
+            const Edge &e=edges[i];
+            int s=e.sector;
+            float sc=score(s);
+            if(!e.floorWall||e.protectedWall||sc<=0.02f||!floorOk(s))continue;
+            bool computer=e.floorClass=='c',crate=e.floorClass=='x';
+            float chance=(computer?0.42f:crate?0.10f:0.07f)*sc*rscale,step=computer?28.0f:40.0f;
+            for(float along=step*0.5f;along<e.length-6;along+=step) {
+                uint32_t own=hash32(seed^(uint32_t)i*0x6b43a9b5u^(uint32_t)(along*16)^0x1d8e4e27u);
+                if(unit(own,1)>=chance)continue;
+                float off=3+11*unit(own,2),u=along+(unit(own,3)-0.5f)*step*0.6f;
+                int type=computer&&unit(own,4)<0.4f?R_GLASS:paperType(own,computer||crate);
+                if(type==R_GLASS)off=2+6*unit(own,2);
+                researchAt(s,e.a.x+e.d.x*u+e.n.x*off,e.a.y+e.d.y*u+e.n.y*off,own,type,random,24);
+                if(unit(own,5)<0.35f) { // a second piece beside the first
+                    uint32_t next=hash32(own^0x2f6b1e3du);
+                    float u2=u+(unit(next,1)-0.5f)*20,off2=off+4+10*unit(next,2);
+                    researchAt(s,e.a.x+e.d.x*u2+e.n.x*off2,e.a.y+e.d.y*u2+e.n.y*off2,next,unit(next,3)<0.5f?R_SCRAP:paperType(next,false),random,24);
+                }
+            }
+            auto found=starts.find((uint64_t)s<<32|(uint32_t)e.vb);
+            if(found==starts.end())continue;
+            for(int j:found->second) {
+                const Edge &e2=edges[j];
+                if(!e2.floorWall||e2.protectedWall||-(e.d.x*e2.d.y-e.d.y*e2.d.x)<0.5f)continue;
+                uint32_t own=hash32(seed^(uint32_t)i*0x5f356495u^(uint32_t)j*0x2c1b3c6du);
+                if(unit(own,1)>=0.4f*sc*rscale)continue;
+                int pieces=2+(unit(own,2)<0.5f);
+                for(int k=0;k<pieces;++k) {
+                    uint32_t piece=hash32(own+(uint32_t)k*0x9e3779b9u);
+                    float a=4+16*unit(piece,3),b=4+16*unit(piece,4);
+                    int type=k==0&&unit(piece,5)<0.3f?R_FAN:unit(piece,6)<0.45f?R_SCRAP:paperType(piece,false);
+                    researchAt(s,e.b.x+e.n.x*a+e2.n.x*b,e.b.y+e.n.y*a+e2.n.y*b,piece,type,random,24);
+                }
+            }
+        }
+        // 6b. Dropped in doorways: a sheet, scraps, a crunch of glass, a
+        // little way into the room (doors stay clear).
+        for(int i=0;i<(int)edges.size();++i) {
+            const Edge &e=edges[i];
+            int s=e.sector;
+            const line_t &line=lines[e.line];
+            const sector_t *back=e.side?line.frontsector:line.backsector;
+            if(!back||back==&sectors[s]||!moving[back-sectors]||e.length<32)continue;
+            int special=line.special;
+            bool door=special==1||special==26||special==27||special==28||(special>=31&&special<=34)||special==117||special==118||e.ceilClass=='d';
+            float sc=score(s);
+            if(!door||sc<=0.05f||!floorOk(s))continue;
+            uint32_t own=hash32(seed^(uint32_t)i*0x7a1f2b3cu^0x44d8a1e5u);
+            if(unit(own,1)>=0.55f*sc*rscale)continue;
+            int pieces=1+(unit(own,2)<0.5f);
+            for(int k=0;k<pieces;++k) {
+                uint32_t piece=hash32(own+(uint32_t)k*0x85ebca6bu);
+                float depth=34+28*unit(piece,3),u=e.length*(0.15f+0.7f*unit(piece,4));
+                int type=unit(piece,5)<0.35f?R_GLASS:unit(piece,6)<0.5f?R_SCRAP:R_SHEET;
+                researchAt(s,e.a.x+e.d.x*u+e.n.x*depth,e.a.y+e.d.y*u+e.n.y*depth,piece,type,random,28);
+            }
+        }
+        // 6c. Flight trails: sheets dropped down the middle of a corridor.
+        {
+            std::vector<int> order(edges.size());
+            for(int i=0;i<(int)order.size();++i)order[i]=i;
+            std::sort(order.begin(),order.end(),[&](int a,int b){return hash32(seed^(uint32_t)a*0x3c6ef372u)<hash32(seed^(uint32_t)b*0x3c6ef372u);});
+            int trails=0,maxTrails=std::max(1,(int)std::lround(4*rscale));
+            for(int i:order) {
+                if(trails>=maxTrails)break;
+                const Edge &e=edges[i];
+                int s=e.sector;
+                float sc=score(s);
+                if(!e.floorWall||e.protectedWall||e.length<160||sc<0.3f||!floorOk(s))continue;
+                uint32_t own=hash32(seed^(uint32_t)i*0x3c6ef372u^0x9b05688cu);
+                if(unit(own,1)>=0.2f*sc*rscale)continue;
+                Point mid={e.a.x+e.d.x*e.length*0.5f,e.a.y+e.d.y*e.length*0.5f};
+                WallHit hit;
+                if(!firstSolidWall(mid.x+e.n.x,mid.y+e.n.y,floorZ(&sectors[s])+24,e.n.x,e.n.y,0,192,hit)||hit.t<48||hit.t>160)continue; // not a corridor
+                float length=std::min(e.length-32,96+160*unit(own,2)),u0=16+(e.length-32-length)*unit(own,3);
+                bool reverse=own&2048;
+                int n=0;
+                for(float t=0;t<=length;t+=18+18*unit(own,(uint32_t)(10+n)),++n) {
+                    uint32_t piece=hash32(own^(uint32_t)(n+1)*0x9e3779b9u);
+                    float across=hit.t*(0.5f+(unit(piece,2)-0.5f)*0.5f),along=u0+(reverse?length-t:t);
+                    float angle=std::atan2(e.d.y,e.d.x)+(unit(piece,3)-0.5f)*1.6f;
+                    researchAt(s,e.a.x+e.d.x*along+e.n.x*across,e.a.y+e.d.y*along+e.n.y*across,piece,unit(piece,4)<0.55f?R_SHEET:R_SCRAP,angle,24);
+                }
+                ++trails;
+            }
+        }
+        // 6d. Glass blown in under windows, a few pieces further in, and
+        // some outside.
+        for(int i=0;i<windowPaneCount();++i) {
+            PaneView p;
+            if(!windowPane(i,p))continue;
+            uint32_t own=hash32(seed^(uint32_t)p.line*0x1b873593u^0x6a09e667u);
+            if(unit(own,1)>=std::min(1.0f,(p.broken?0.95f:0.6f)*rscale))continue;
+            float ex=p.bx-p.ax,ey=p.by-p.ay,len=std::hypot(ex,ey);
+            if(len<16)continue;
+            ex/=len;ey/=len;
+            float angle=std::atan2(ey,ex);
+            if(-ey*p.inX+ex*p.inY>0)angle+=doomPi; // the card's top edge to the wall
+            int count=std::max(1,(int)(len/40));
+            for(int k=0;k<count;++k) {
+                uint32_t piece=hash32(own+(uint32_t)k*0x632be5abu);
+                float u=len*(k+0.5f)/count+(unit(piece,1)-0.5f)*8,depth=12+3*unit(piece,2);
+                float x=p.ax+ex*u+p.inX*depth,y=p.ay+ey*u+p.inY*depth;
+                researchAt(sectorOf(x,y),x,y,piece,R_BLOWN,angle,24);
+                if(unit(piece,3)<0.6f) {
+                    float d2=30+30*unit(piece,4),x2=p.ax+ex*(u+(unit(piece,5)-0.5f)*30)+p.inX*d2,y2=p.ay+ey*(u+(unit(piece,5)-0.5f)*30)+p.inY*d2;
+                    researchAt(sectorOf(x2,y2),x2,y2,hash32(piece^0x11u),R_GLASS,random,24);
+                }
+                if(unit(piece,6)<0.4f) {
+                    float d3=10+14*unit(piece,7),x3=p.ax+ex*u-p.inX*d3,y3=p.ay+ey*u-p.inY*d3;
+                    researchAt(sectorOf(x3,y3),x3,y3,hash32(piece^0x22u),R_GLASS,random,24);
+                }
+            }
+        }
+        // 6e. Papers left on desk tops (console flats).
+        std::vector<std::array<float,4>> box(numsectors,{1e9f,1e9f,-1e9f,-1e9f});
+        for(const Edge &e:edges){auto &b=box[e.sector];b[0]=std::min(b[0],e.a.x);b[1]=std::min(b[1],e.a.y);b[2]=std::max(b[2],e.a.x);b[3]=std::max(b[3],e.a.y);}
+        for(int s=0;s<numsectors;++s) {
+            if(flatClass(sectors[s].floorpic)!='c'||!floorOk(s)||sectors[s].ceilingpic==skyflatnum||box[s][2]<box[s][0])continue;
+            uint32_t own=hash32(seed^(uint32_t)s*0x2545f491u^0x5851f42du);
+            if(unit(own,1)>=std::min(1.0f,0.6f*rscale*episodeResearch()))continue;
+            int pieces=1+(unit(own,2)<0.4f);
+            for(int k=0;k<pieces;++k) {
+                uint32_t piece=hash32(own+(uint32_t)k*0x9e3779b9u);
+                float x=box[s][0]+(box[s][2]-box[s][0])*(0.2f+0.6f*unit(piece,3)),y=box[s][1]+(box[s][3]-box[s][1])*(0.2f+0.6f*unit(piece,4));
+                float u=unit(piece,5);
+                researchAt(s,x,y,piece,u<0.4f?R_SHEET:u<0.6f?R_CLIP:u<0.8f?R_FOLDER:R_SCRAP,random,24);
+            }
+        }
+        // 6f. Blood-stained papers by corpses in research rooms.
+        if(lump>=0) {
+            int length=W_LumpLength(lump+ML_THINGS);
+            const unsigned char *data=(const unsigned char*)W_CacheLumpNum(lump+ML_THINGS,PU_CACHE);
+            for(int i=0;i+10<=length;i+=10) {
+                auto read=[&](int o){return (int)(short)(data[i+o]|data[i+o+1]<<8);};
+                int type=read(6),flags=read(8);
+                if(!(type==10||type==12||type==15||(type>=18&&type<=22)||type==24)||(flags&16))continue;
+                float tx=(float)read(0),ty=(float)read(2);
+                int s=sectorOf(tx,ty);
+                if(score(s)<=0.05f)continue;
+                uint32_t own=hash32(seed^(uint32_t)i*0x94d049bbu^0xbf58476du);
+                if(unit(own,1)>=std::min(1.0f,0.7f*rscale))continue;
+                int pieces=1+(unit(own,2)<0.5f);
+                for(int k=0;k<pieces;++k) {
+                    uint32_t piece=hash32(own+(uint32_t)k*0x27d4eb2fu);
+                    float a=unit(piece,3)*2*doomPi,d=16+20*unit(piece,4),x=tx+std::cos(a)*d,y=ty+std::sin(a)*d;
+                    researchAt(sectorOf(x,y),x,y,piece,unit(piece,5)<0.7f?R_BLOODY:R_SHEET,random,24);
+                }
+            }
+        }
+    }
     // Take candidates in hashed order, within each kind's cap and spacing.
-    const int caps[K_KINDS]={90,30,48,40,220,12,40};
+    const int caps[K_KINDS]={90,30,48,40,220,12,40,70,200};
     std::sort(candidates.begin(),candidates.end(),[](const Candidate &a,const Candidate &b){return a.order!=b.order?a.order<b.order:a.kind<b.kind;});
     std::vector<std::vector<Point>> placed(K_KINDS);
     for(const Candidate &c:candidates) {
-        int cap=std::min(600,(int)std::lround(caps[c.kind]*scale));
+        int cap=std::min(600,(int)std::lround(caps[c.kind]*(c.kind>=K_GLASS?rscale:scale)));
         if(kindCounts[c.kind]>=cap)continue;
         bool apart=true;
         if(c.spacing>0)for(Point p:placed[c.kind])if(std::hypot(p.x-c.x,p.y-c.y)<c.spacing){apart=false;break;}
@@ -916,7 +1117,7 @@ void build() {
     if(M_CheckParm((char*)"-detailcardslog"))for(const Card &card:cards)
     {
         // A view for -renderview: out into the room, eye height, aimed at the card.
-        float hl=std::hypot(card.hx,card.hy),dist=card.kind==K_DEBRIS||card.kind==K_STRIPE?72:112;
+        float hl=std::hypot(card.hx,card.hy),dist=card.kind==K_DEBRIS||card.kind==K_STRIPE||card.kind>=K_GLASS?72:112;
         float vx=card.x+(hl>0?card.hx/hl:1)*dist,vy=card.y+(hl>0?card.hy/hl:0)*dist;
         float eye=floorZ(&sectors[sectorOf(vx,vy)])+41,angle=std::atan2(card.y-vy,card.x-vx)*180/doomPi;
         float pitch=std::atan2(card.z-eye,std::hypot(card.x-vx,card.y-vy))*180/doomPi;
@@ -924,6 +1125,14 @@ void build() {
     }
     fprintf(stderr,"3D detail cards: map hash %08x, webs %d, web sheets %d, cables %d, chains %d, debris %d, posters %d, stripes %d.\n",
             seed,kindCounts[K_WEB],kindCounts[K_EDGEWEB],kindCounts[K_CABLE],kindCounts[K_CHAIN],kindCounts[K_DEBRIS],kindCounts[K_POSTER],kindCounts[K_STRIPE]);
+    if(rscale>0) {
+        std::array<int,R_TYPES> counts{};
+        for(const Card &card:cards)if(card.rtype>=0)++counts[card.rtype];
+        std::string summary;
+        for(int t=0;t<R_TYPES;++t){summary+=t?", ":" ";summary+=researchNames[t];summary+=' ';summary+=std::to_string(counts[t]);}
+        int rooms=0;for(const ResearchSector &r:computeResearch())rooms+=r.score>=0.3f;
+        fprintf(stderr,"3D research clutter (cards): %d research sectors,%s.\n",rooms,summary.c_str());
+    }
 }
 
 // The light a hanging card takes, as sprites do: baked once per bake (and
@@ -955,8 +1164,10 @@ void refreshHidden() {
 } // namespace
 
 void buildDetailCards(const Uniforms &camera) {
-    if(!settings.detailCards||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||floors.empty()||sectorFloors.size()<(size_t)numsectors||SV_Scene())return;
-    if(builtLevel!=r_levelserial||builtKey!=settingsKey()) {builtLevel=r_levelserial;builtKey=settingsKey();build();}
+    if(!(settings.detailCards||researchAmount()>0)||gamestate!=GS_LEVEL||levelSerial!=r_levelserial||floors.empty()||sectorFloors.size()<(size_t)numsectors||SV_Scene())return;
+    // [personal] Research clutter puts glass under windows: build again once the panes are known.
+    unsigned panes=researchAmount()>0?windowPaneSerial():~0u;
+    if(builtLevel!=r_levelserial||builtKey!=settingsKey()||builtPanes!=panes) {builtLevel=r_levelserial;builtKey=settingsKey();builtPanes=panes;build();}
     if(cards.empty())return;
     refreshBaked();refreshHidden();
     const bool debug=settings.autoDetailDebug!=0;
@@ -965,7 +1176,7 @@ void buildDetailCards(const Uniforms &camera) {
     for(const Card &card:cards) {
         if(card.hidden)continue;
         float dx=card.x-ex,dy=card.y-ey,dz=card.z-ez,distance=std::sqrt(dx*dx+dy*dy+dz*dz);
-        float limit=card.kind==K_DEBRIS?768:card.kind==K_STRIPE||card.kind==K_POSTER?1280:1536;
+        float limit=card.kind==K_DEBRIS||card.kind>=K_GLASS?768:card.kind==K_STRIPE||card.kind==K_POSTER?1280:1536;
         if(distance-card.reach>limit||dx*fx+dy*fy+dz*fz<-card.reach)continue;
         const sector_t *sector=&sectors[card.sector];
         Image &image=cardImage(card.variant,debug);
@@ -1041,6 +1252,9 @@ void buildDetailCards(const Uniforms &camera) {
 }
 void detailCardsShutdown() {
     cards.clear();staticVertices.clear();strandPoints.clear();nearestCache.clear();
-    builtLevel=~0u;builtKey=-1;bakedKey=~0u;hiddenRevision=~0u;
+    builtLevel=~0u;builtKey=-1;bakedKey=~0u;hiddenRevision=~0u;builtPanes=~0u;
+    researchCache.clear();researchLevel=~0u;
 }
+const std::vector<ResearchSector> &researchSectors() {return computeResearch();}
+float researchClutterAmount() {return researchAmount();}
 } // namespace doom3d
