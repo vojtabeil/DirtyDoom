@@ -686,6 +686,11 @@ void wearShutdown();
 struct AutoDetailRecord { int sector; std::array<float,4> a,b; };
 const std::vector<AutoDetailRecord> &autoDetailRecords();
 void autoDetailShutdown();
+// [personal] corruption.cpp: shared hell-corruption gradient read by all generators.
+// sectorCorruption: 0 clean base .. 1 pure hell. sectorHellKind: 0 stone/fire, 1 flesh.
+float sectorCorruption(int sector);
+int sectorHellKind(int sector);
+void corruptionShutdown();
 // [personal] Detail props (detail_props.cpp): small static voxel objects placed
 // from the map; their instances join voxelDraws each frame, their meshes are
 // served to the voxel uploader by key.
