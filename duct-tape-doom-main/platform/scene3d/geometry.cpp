@@ -762,6 +762,7 @@ void geometry(const Uniforms &camera,float fraction) {
     }
     playerShadow(camera,fraction);
     timing(8);buildBlood(camera);
+    buildDetailCards(camera); // [personal]
     buildHeat(camera);
     buildDust(camera);
     buildEmbers(camera);

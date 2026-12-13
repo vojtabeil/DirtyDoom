@@ -693,6 +693,9 @@ void detailPropsDraw(const Uniforms &camera);
 bool detailPropKey(int key);
 std::vector<Vertex> detailPropMesh(int key);
 void detailPropsShutdown();
+// [personal] detail_cards.cpp: deterministic visual cards (cobwebs, cables, chains, debris, posters, stripes).
+void buildDetailCards(const Uniforms &camera);
+void detailCardsShutdown();
 
 // exposure.cpp
 void exposureShutdown();

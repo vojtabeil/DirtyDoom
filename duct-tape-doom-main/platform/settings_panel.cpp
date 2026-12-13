@@ -424,6 +424,12 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "Show generated wear (debug) paints them in loud colours."),
                 slider("detail_props_amount","Detail props amount",&s.detailPropsAmount,0,3,0.1,
                     "How many detail props there are; 1 is subtle.",[](const Settings &d){return d.detailProps!=0;}),
+                check("detail_cards","Detail cards",&s.detailCards, // [personal]
+                    "Small details placed from the map, the same every time: cobwebs in old ceiling corners, cables sagging by "
+                    "computers, chains in hellish rooms, paper, bones and ash along the walls, notices on tech walls and warning "
+                    "stripes by hazards. Never at doors, switches or pickups. The wear debug option paints them in loud colours."),
+                slider("detail_cards_amount","Detail cards amount",&s.detailCardsAmount,0,1.5,0.05,
+                    "How many detail cards: 0.5 is subtle.",[](const Settings &d){return d.detailCards!=0;}),
                 check("window_streaks","Window streaks",&s.windowStreaks,
                     "Rain has run down the outside walls below windows for years: dark ragged streaks from the sill, rusty on "
                     "metal. Inside they start once rain blows in through a broken pane. Needs window glass.",hasGlass)}},

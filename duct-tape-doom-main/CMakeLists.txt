@@ -340,6 +340,7 @@ if(DOOM_BUILD_SDL)
         platform/scene3d/wear.cpp
         platform/scene3d/autodetail.cpp
         platform/scene3d/detail_props.cpp
+        platform/scene3d/detail_cards.cpp
         platform/scene3d/weather.cpp
         platform/scene3d/windows.cpp
     )
