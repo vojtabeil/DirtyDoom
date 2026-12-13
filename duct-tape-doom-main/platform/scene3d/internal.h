@@ -725,6 +725,27 @@ bool groundReliefFlat(int leaf,int sector,float z,float light,unsigned mode,std:
 float groundReliefAt(float x,float y,int sector);
 bool groundReliefSplit(int sector,const std::vector<Point> &poly,std::vector<std::array<float,3>> &triangles);
 void groundReliefShutdown();
+bool groundReliefRaw(float x,float y,int sector,float out[4]);
+float groundReliefFade(float x,float y);
+bool groundReliefSector(int sector);
+void groundReliefFadeRange(float &start,float &end);
+bool groundReliefShown(int sector,float x,float y);
+// [personal] edge_wear.cpp: worn, rounded edges on steps and drops in hellish
+// and natural areas; drawing only. edgeWearFrame once per frame after
+// groundReliefFrame; edgeWearFlat emits a leaf's floor with its blunted
+// edges (false: not near one, draw it as usual); edgeWearWall emits a riser
+// (lower wall) whose top follows the bevel (false: draw it as usual);
+// edgeWearSplit cuts a floor polygon for decals like groundReliefSplit.
+void edgeWearFrame(const Uniforms &camera);
+// The leaves that could show wear this frame (false: none); then which of them the eye sees.
+bool edgeWearCandidates(std::vector<char> &candidate);
+void edgeWearVisible(const std::vector<char> &visible);
+void edgeWearTiming(double ms); // -profilegeometry: the visibility test's share
+bool edgeWearFlat(int leaf,int sector,float z,float light,unsigned mode,std::vector<Vertex> &out);
+bool edgeWearWall(std::vector<Vertex> &out,const line_t &line,int side,Point a,Point b,float bottom,float top,
+                  float u,float anchor,float light,unsigned mode,unsigned seed);
+bool edgeWearSplit(int sector,const std::vector<Point> &poly,std::vector<std::array<float,3>> &triangles);
+void edgeWearShutdown();
 // [personal] detail_cards.cpp: deterministic visual cards (cobwebs, cables, chains, debris, posters, stripes).
 void buildDetailCards(const Uniforms &camera);
 void detailCardsShutdown();

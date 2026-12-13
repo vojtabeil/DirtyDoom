@@ -181,6 +181,8 @@ struct Settings {
     float epicBarrelsLight=1.0f; // [personal] The fire's light strength (0-3), allowed above layer_added.
     int groundRelief=1; // [personal] Outdoor ground (and natural rock floors indoors) is slightly uneven; drawing only.
     float groundReliefAmount=1.0f; // [personal] How deep its hollows go (0-2; 1 is about 2.5 units).
+    int edgeWear=1; // [personal] Steps and drops in hellish and natural areas have worn, rounded edges; drawing only.
+    float edgeWearAmount=1.0f; // [personal] How deep the wear goes (0-2; 1 is 3-7 units by height).
     int researchClutter=1; // [personal] Research-base clutter: broken glass, papers, lab glassware, keyboards, casings in tech rooms (cards and props).
     float researchClutterAmount=1.0f; // [personal] How much research clutter (0-2; 1 clearly visible).
     int stoneDebris=1; // [personal] Stone debris: loose stones, piles, gravel, sand drifts and scree at the feet of stone and rock walls and on stony floors.

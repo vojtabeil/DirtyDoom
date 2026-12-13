@@ -407,8 +407,32 @@ float groundReliefAt(float x,float y,int sector) {
     return gridLerp(cx,cy,x/cell-cx,y/cell-cy,[](const Corner &c){return c.h;})*f;
 }
 
+// [personal] For edge wear (edge_wear.cpp), which draws the floors along
+// blunted edges itself and adds the relief there: the unfaded relief at a
+// point (height, slope x and y, shade; false where the ground is flat), its
+// fade with distance, and whether the relief is drawn at all around (x, y)
+// this frame (the chunk's view test), so both meet without cracks.
+bool groundReliefRaw(float x,float y,int sector,float out[4]) {
+    if(!settings.groundRelief||!sectorActive(sector))return false;
+    int cx=(int)std::floor(x/cell),cy=(int)std::floor(y/cell);
+    for(uint64_t k:{cornerKey(cx,cy),cornerKey(cx+1,cy),cornerKey(cx,cy+1),cornerKey(cx+1,cy+1)})if(!corners.count(k))return false;
+    float u=x/cell-cx,v=y/cell-cy;
+    out[0]=gridLerp(cx,cy,u,v,[](const Corner &c){return c.h;});
+    out[1]=gridLerp(cx,cy,u,v,[](const Corner &c){return c.gx;});
+    out[2]=gridLerp(cx,cy,u,v,[](const Corner &c){return c.gy;});
+    out[3]=gridLerp(cx,cy,u,v,[](const Corner &c){return c.shade;});
+    return true;
+}
+float groundReliefFade(float x,float y) {return fadeAt(x,y);}
+bool groundReliefSector(int sector) {return settings.groundRelief&&sectorActive(sector);}
+void groundReliefFadeRange(float &start,float &end) {start=fadeStart;end=fadeEnd;}
+bool groundReliefShown(int sector,float x,float y) {
+    return settings.groundRelief&&sectorActive(sector)&&chunkShown((int)std::floor(x/chunkSize),(int)std::floor(y/chunkSize));
+}
+
 bool groundReliefSplit(int sector,const std::vector<Point> &poly,std::vector<std::array<float,3>> &triangles) {
     triangles.clear();
+    if(edgeWearSplit(sector,poly,triangles))return true; // [personal] blunted edges (and the relief beside them)
     if(!settings.groundRelief||poly.size()<3||!sectorActive(sector))return false;
     bool moved=false;
     splitByGrid(poly,[&](const std::vector<Point> &piece,int cx,int cy) {

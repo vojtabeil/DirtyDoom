@@ -33,6 +33,8 @@ int SV_Carve(const float point[6],float radius,float depth,float stretch);
 /* Distance into the original (undamaged) map solid, negative in air. */
 float SV_SolidDepth(float x,float y,float z);
 int SV_CarveCount(void);
+/* [personal] Chip i of the level-start carves: origin x, y, z and radius (0: no such chip). */
+int SV_CarveChip(int index,float out[4]);
 extern int p_autodemolish,p_autodemolish_amount;
 void P_AutoDemolish(void);
 /* [personal] The corner chips of this level (for stone debris at their feet):

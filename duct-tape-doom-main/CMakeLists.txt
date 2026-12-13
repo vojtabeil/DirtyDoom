@@ -354,6 +354,7 @@ if(DOOM_BUILD_SDL)
         platform/scene3d/detail_props.cpp
         platform/scene3d/flesh_props.cpp
         platform/scene3d/ground_relief.cpp
+        platform/scene3d/edge_wear.cpp
         platform/scene3d/detail_cards.cpp
         platform/scene3d/acid.cpp
         platform/scene3d/bile.cpp

@@ -522,6 +522,13 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                     "Show generated wear (debug) exaggerates its shading."),
                 slider("ground_relief_amount","Uneven ground depth",&s.groundReliefAmount,0,2,0.1,
                     "How deep the hollows go: 1 is about 2.5 units, 2 about 5.",[](const Settings &d){return d.groundRelief!=0;}),
+                check("edge_wear","Worn step edges",&s.edgeWear, // [personal]
+                    "In hellish and corrupted areas, and on rock and dirt floors anywhere, the edges of steps, ledges and big "
+                    "drops are worn and rounded instead of razor-sharp: subtle on small steps, crumbling and irregular on big "
+                    "drops. Never on doors, lifts, switches, secret walls, teleporters or near pickups. Only to look at: you "
+                    "still walk and stand exactly as before. Show generated wear (debug) darkens the worn edges."),
+                slider("edge_wear_amount","Worn step edges amount",&s.edgeWearAmount,0,2,0.1,
+                    "How deep the wear goes: 1 is about 3 units on a small step and 7 on a big drop.",[](const Settings &d){return d.edgeWear!=0;}),
                 check("research_clutter","Research clutter",&s.researchClutter, // [personal]
                     "Labs and offices left in a hurry, the same every time: broken glass under windows and smashed screens, papers, "
                     "torn scraps and document spills by computers and desks, trails of dropped sheets in corridors, lab glassware, "
