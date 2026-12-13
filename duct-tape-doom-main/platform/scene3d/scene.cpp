@@ -28,7 +28,7 @@ extern "C" { int Arcade_PodiumRect(float*); extern int arcade_podium_hires; exte
 #include "../mod_soundbank.h"
 extern "C" int p_fluidfastpistol,p_boostchaingun;
 extern "C" int sv_chain_collapses,sv_hanging_fragments,sv_collapse_size;
-extern "C" int p_player_surface_damage,p_monster_surface_damage,p_breakablewalls,p_throughwalls,p_breachdoors,p_wall_damage,p_deeperdig;
+extern "C" int p_player_surface_damage,p_monster_surface_damage,p_breakablewalls,p_throughwalls,p_breachdoors,p_wall_damage,p_deeperdig,p_autodemolish,p_autodemolish_amount;
 extern "C" {
 #include "p_fluid.h"
 void I_SetFluidSoundAddon(int enabled);
@@ -172,6 +172,7 @@ void applySettings() {
     p_monster_surface_damage=settings.monsterSurfaceDamage;
     p_player_surface_damage=settings.playerSurfaceDamage;
     p_wall_damage=std::clamp(settings.wallDamage,25,500); // [personal] allow below 100%
+    p_autodemolish=settings.autoDemolish; p_autodemolish_amount=std::clamp(settings.autoDemolishAmount,1,3); // [personal] next level start
     sv_chain_collapses=settings.chainCollapses;sv_hanging_fragments=settings.hangingFragments;sv_collapse_size=settings.collapseSize;
     if(p_fluidweapons!=settings.fluidWeapons||p_fluidmonsters!=settings.fluidMonsters) {
         P_FluidReset();resetWeaponPositions();

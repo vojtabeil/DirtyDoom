@@ -189,6 +189,8 @@ struct Settings {
     int doorBlowout=0;
     int keyDoorShield=1,switchDoorShield=1;
     int wallDamage=80; // [personal] was 250; first hits only scar (solid_runtime.cpp)
+    int autoDemolish=1; // [personal] Procedural corner chips at level start (p_demolish.c; solid maps).
+    int autoDemolishAmount=1; // [personal] 1 subtle, 2 moderate, 3 heavy.
     int deeperDig=0;
     int monsterSurfaceDamage=1;
     int playerSurfaceDamage=1;

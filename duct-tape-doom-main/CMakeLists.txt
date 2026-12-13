@@ -83,6 +83,7 @@ set(DOOM_SOURCES
     linuxdoom-1.10/p_pspr.c
     linuxdoom-1.10/p_saveg.c
     linuxdoom-1.10/p_setup.c
+    linuxdoom-1.10/p_demolish.c
     linuxdoom-1.10/p_sight.c
     linuxdoom-1.10/p_spec.c
     linuxdoom-1.10/p_switch.c
