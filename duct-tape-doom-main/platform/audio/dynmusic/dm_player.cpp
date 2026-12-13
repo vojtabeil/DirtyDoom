@@ -276,8 +276,13 @@ private:
 
     bool inLevel_ = false;
     int episode_ = 0, map_ = 0, commercial_ = 0;
-    // [personal] Which game plays: the mode itself, or for the combined mode DOOM (2016) in E1-E2 (UAC tech) and Eternal in E3-E4 (hell).
-    int gameFor() const { return mode_ == DYNMUSIC_2016_ETERNAL ? (!commercial_ && episode_ >= 3 ? GAME_ETERNAL : GAME_DOOM2016) : mode_; }
+    // [personal] Which game plays: the mode itself, or for the combined mode DOOM (2016) in E1-E2 (UAC tech) and Eternal
+    // in E3-E4 (hell); in DOOM II DOOM (2016) for the starport (MAP01-11), Eternal from the city on (MAP12+).
+    int gameFor() const {
+        if (mode_ != DYNMUSIC_2016_ETERNAL) return mode_;
+        bool eternal = commercial_ ? map_ >= 12 : episode_ >= 3;
+        return eternal ? GAME_ETERNAL : GAME_DOOM2016;
+    }
     // [personal] title screen / attract loop: DOOM Eternal's menu music in the Eternal modes
     int fixed_ = 0; /* 1 main menu, 2 end-of-level screen */
     bool hasFixed_[3] = {};

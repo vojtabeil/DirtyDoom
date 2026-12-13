@@ -77,7 +77,7 @@ bool hasAuthored(const Settings&) {return Game_HasEffect(GAME_EFFECT_AUTHORED_EP
 // [personal] music_mode labels say what was found in the Steam libraries.
 std::vector<const char*> musicModeItems() {
     static std::string labels[5];
-    static const char *names[5]={"Original","Dynamic: DOOM (2016)","Dynamic: DOOM Eternal","Dynamic: The Dark Ages","Dynamic: 2016 (E1-E2) + Eternal (E3-E4)"};
+    static const char *names[5]={"Original","Dynamic: DOOM (2016)","Dynamic: DOOM Eternal","Dynamic: The Dark Ages","Dynamic: 2016 (E1-E2, MAP01-11) + Eternal (E3-E4, MAP12+)"};
     std::vector<const char*> items;
     for(int i=0;i<5;++i) {
         labels[i]=names[i];

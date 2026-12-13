@@ -31,6 +31,8 @@ def main():
     rows = []
     for name, info in sorted(data["textures"].items()):
         cls = info["class"]
+        # [personal] Doom II classes the C++ table does not know: nearest existing class
+        cls = {"brick": "stone", "liquid_blood": "flesh_gore", "liquid_nukage": "rock"}.get(cls, cls)
         if cls not in CLASSES:
             raise SystemExit("unknown class %s for %s" % (cls, name))
         bits = 0
