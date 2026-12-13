@@ -40,7 +40,8 @@ const std::vector<int> &bakeGridLights(float x,float y) {
 // The light bake's inputs: 1 emissive textures, 2 bake-only lights.
 int lightBakeInputs() {return (settings.doorwayLight?1<<15:0)|(settings.emissive?1:0)|(settings.bakeOnlyLights?2:0)|(settings.windowLight?4:0)|(settings.dimLitRooms?8:0)|
     (settings.windowLight?(int)std::lround(settings.windowStrength*4)<<4:0)|
-    (settings.dimLitRooms?(int)std::lround(settings.unlitDarkening*20)<<8:0)|(settings.windowLight&&settings.sun?1<<14:0);}
+    (settings.dimLitRooms?(int)std::lround(settings.unlitDarkening*20)<<8:0)|(settings.windowLight&&settings.sun?1<<14:0)|
+    ((int)std::lround(settings.ceilingLight*20)<<16)^((int)std::lround(settings.wallLight*20)<<21)^((int)std::lround(settings.lampLight*20)<<26);} // [personal] light strengths re-bake
 // Bake-only lights: glowing liquid floors and ceilings (lava, nukage, slime,
 // magma, or flats that mostly glow) light as pools; lamps and panels stay
 // point lights.

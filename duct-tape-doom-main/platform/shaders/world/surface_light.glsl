@@ -109,6 +109,7 @@ void surfaceLight(SectorLit lit,bool mapped,vec3 normal,vec3 screenNormal,bool g
     }
     vec3 indirect=mapped?bounce*c.bake.y*occlusion:vec3(0);
     vec3 lampPulse=staticLight+indirect;
+    vec3 weights=layerWeights(); // [personal]
     float stipple=flashStipple(vWorld,normal);
     while(any(notEqual(mask,uvec2(0)))) {
         uint word=mask.x!=0u?0u:1u;
@@ -129,14 +130,14 @@ void surfaceLight(SectorLit lit,bool mapped,vec3 normal,vec3 screenNormal,bool g
         else {
             vec3 added=lights[i].color.rgb*amount*(flashFacing(vWorld,bumped,i)-bakedShare*flashFacing(vWorld,normal,i));
             if(lights[i].baked>0.0) lampPulse+=added;
-            else {pulse+=added;addedLight+=max(added,vec3(0));}
+            else {added*=weights.z;pulse+=added;addedLight+=max(added,vec3(0));}
         }
         if(gloss>0.0) {
             vec3 toLight=normalize(lights[i].position.xyz-vWorld);
             float highlight=pow(saturate(dot(bumped,normalize(toLight+view))),shininess);
             vec3 shine=lights[i].color.rgb*amount*highlight*gloss*saturate(dot(normal,toLight)*4.0);
             if(lights[i].baked>0.0) lampSpecular+=shine;
-            else specular+=shine;
+            else specular+=shine*weights.z;
         }
         if(wet) {
             vec3 toLight=normalize(lights[i].position.xyz-vWorld);
@@ -147,6 +148,7 @@ void surfaceLight(SectorLit lit,bool mapped,vec3 normal,vec3 screenNormal,bool g
     }
     // Include the live bump/gloss copies in the same local lamp budget.
     // Otherwise hundreds of overlapping emitters bypass the baked limiter.
+    lampPulse*=weights.y;lampSpecular*=weights.y; // [personal] baked layer weight
     float combinedKept=bakeOverloadScale(max(lampPulse+lampSpecular,vec3(0)));
     pulse+=lampPulse*combinedKept;
     lampLight+=max(lampPulse,vec3(0))*combinedKept;

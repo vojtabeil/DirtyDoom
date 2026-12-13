@@ -439,7 +439,8 @@ int main(int argc, char **argv)
     }
     if(!has_mode)args[count++]="-digglobal";
     if(!has_graphics){args[count++]="-graphics";args[count++]=graphics;}
-    args[count++]="-fullscreen";
+    {int windowed=0;for(int i=1;i<argc;++i)if(!strcmp(argv[i],"-windowed"))windowed=1; /* [personal] debug runs in a window */
+     if(!windowed)args[count++]="-fullscreen";}
     if (!has_iwad) { args[count++] = "-iwad"; args[count++] = selected_wad; }
     if (selected_addon)
     {

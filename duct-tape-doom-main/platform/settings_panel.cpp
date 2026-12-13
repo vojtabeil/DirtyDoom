@@ -302,6 +302,21 @@ std::vector<OptionTab> optionTabs(Settings &s) {
                 slider("fluid_shade_green","Shadow green",&s.fluidShadeGreen,0,255,1,"Custom glove shadow color.",[](const Settings&d){return d.fluidGloves==7;}),
                 slider("fluid_shade_blue","Shadow blue",&s.fluidShadeBlue,0,255,1,"Custom glove shadow color.",[](const Settings&d){return d.fluidGloves==7;})}}}},
         {"Lighting",{
+            {"Light layer balance",{ // [personal]
+                slider("layer_sector","Original Doom light",&s.layerSector,0,1.5,0.05,
+                    "Weight of each sector's own light level, as the mapper set it. This should lead the image."),
+                slider("layer_baked","Baked lamps and bounce",&s.layerBaked,0,1.5,0.05,
+                    "Weight of the baked lamps, window light and bounce added on top of the sector light, and how strongly they tint it."),
+                slider("layer_added","Added lights",&s.layerAdded,0,1.5,0.05,
+                    "Weight of dynamic lights: shots, fireballs, explosions and other moving lights."),
+                slider("switch_light","Switch lights",&s.switchLight,0,1.5,0.05,
+                    "Strength of the small red/green light switch indicators cast. Applies when the level loads."),
+                slider("ceiling_light","Ceiling lamps",&s.ceilingLight,0,1.5,0.05,
+                    "Strength of the lamps made from glowing ceiling textures. Applies when the level loads."),
+                slider("wall_light","Wall lamps",&s.wallLight,0,1.5,0.05,
+                    "Strength of the lamps made from glowing wall textures and panels. Applies when the level loads."),
+                slider("lamp_light","Decoration lamps",&s.lampLight,0,1.5,0.05,
+                    "Strength of floor lamps, candelabras and torches.")}},
             {"Baked at level load",{
                 check("baked_lights","Baked static lights",&s.bakedLights,
                     "Torches, lamps and glowing textures light the whole level, baked at level load; nearby ones still flicker."),

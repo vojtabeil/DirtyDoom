@@ -69,6 +69,8 @@ layout(location=0) out vec4 outColor;
 #define BLOCKERS
 #include "indexed.glsl"
 #include "lighting.glsl"
+// [personal] Light layer weights (x sector, y baked, z added); unweighted when the CPU left them unset.
+vec3 layerWeights() {return c.layers.w>0.5?c.layers.xyz:vec3(1);}
 
 // The parts of the shading main() runs, by topic.
 #include "world/tiles.glsl"
@@ -275,14 +277,14 @@ void main() {
     vec3 lampTint=!sprite&&(vMode&MODE_ROCK)!=0u?vec3(1):unpackUnorm4x8(vLampTint).rgb;
     if(mapped&&c.bake.x>0.0&&c.effects.z==0.0) {
         vec3 colored=lit.baked.rgb+lit.bounce*c.bake.y*c.bake.w;float peak=max(colored.r,max(colored.g,colored.b));
-        if(peak>0.0) lampTint=mix(vec3(1),colored/peak,peak/(peak+lit.shown)*bakeOverloadScale(colored));
+        if(peak>0.0) lampTint=mix(vec3(1),colored/peak,saturate(peak/(peak+lit.shown)*bakeOverloadScale(colored)*layerWeights().y));
     }
-    vec3 illumination=vec3(light)*lampTint*mix(vec3(1),c.sun.rgb,lit.sunShare)*mix(vec3(1),c.fx.yzw,lit.skyShare),specular=vec3(0);
+    vec3 illumination=vec3(light*layerWeights().x)*lampTint*mix(vec3(1),c.sun.rgb,lit.sunShare)*mix(vec3(1),c.fx.yzw,lit.skyShare),specular=vec3(0);
     vec3 pickupTint=vec3(1);
     if(c.effects.z==0.0) {
         // Sprites carry their baked light (and, without detail, their
         // dynamic light) in the tint.
-        vec3 pulse=sprite?vTint*grounding:vec3(0);
+        vec3 pulse=sprite?vTint*grounding*layerWeights().y:vec3(0);
         if(sprite&&(vMode&(MODE_SCREEN|MODE_RELIT))==MODE_RELIT) billboardLight(color,pulse,specular);
         if(weapon) weaponLight(relit,light,pulse,specular);
         if(!sprite) surfaceLight(lit,mapped,normal,screenNormal,glassy,blood,color,dp1,dp2,duv1,duv2,pulse,specular,pickupTint);

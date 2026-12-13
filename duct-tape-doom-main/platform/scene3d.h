@@ -49,8 +49,8 @@ struct Vertex { float x,y,z,u,v,light; unsigned mode; float red=0,green=0,blue=0
 // fx: exposure, sky light tint; fx2: render-target pixels per Doom pixel,
 // sky light level (0: off); texFilter: sharp bilinear edge softness in texels, palette mipmaps (0: off);
 // flicker: the current light of the baked flicker groups, group 0 steady.
-struct Uniforms { float eye[4],right[4],forward[4],up[4],projection[4],effects[4],materials[4],flashlightTint[4],fog[4],map[4],water[4],sun[4],bake[4],fx[4],fx2[4],texFilter[4],outdoor[4],haze[4],mood[4],weather[4],style[4],flicker[4][4],skyLayers[4],skyShape[4],skyExtent[4],skyWind[4],skyCloud[4],skyState[4],fallColor[4],settleColor[4],weatherTint[4]; };
-static_assert(sizeof(Vertex)==64&&sizeof(Uniforms)==544,"Shader buffer layout");
+struct Uniforms { float eye[4],right[4],forward[4],up[4],projection[4],effects[4],materials[4],flashlightTint[4],fog[4],map[4],water[4],sun[4],bake[4],fx[4],fx2[4],texFilter[4],outdoor[4],haze[4],mood[4],weather[4],style[4],flicker[4][4],skyLayers[4],skyShape[4],skyExtent[4],skyWind[4],skyCloud[4],skyState[4],fallColor[4],settleColor[4],weatherTint[4],layers[4]; }; // [personal] layers: sector, baked, added light weights
+static_assert(sizeof(Vertex)==64&&sizeof(Uniforms)==560,"Shader buffer layout"); // [personal] +16 bytes: layers
 using Flash=doom_flash_t;
 // 63 lights keep the FlashSet uniform block under 4 KB and fit the 64-bit light masks.
 constexpr unsigned maxLights=63;
@@ -109,6 +109,14 @@ struct Settings {
     float unlitDarkening=0.25f; // With dimLitRooms: the least share of flat light any indoor room loses (0-0.5).
     int bounce=1; // Light bounced from sunlit and lit surfaces, baked at level load.
     float bounceTint=3; // With bounce: how strongly bounced lamp light colors the sector light around it (0-4).
+    // [personal] Light layer balance: Doom's own sector light leads, then the bake, then added (dynamic) lights.
+    float layerSector=1.0f; // Weight of the original sector light (0-1.5).
+    float layerBaked=0.8f; // Weight of baked lamps, bounce and their tint on the sector light (0-1.5).
+    float layerAdded=0.2f; // Weight of dynamic lights: shots, fireballs, explosions (0-1.5).
+    float switchLight=0.1f; // [personal] Strength of the small live light from switch indicators (0-1.5).
+    float ceilingLight=0.2f; // [personal] Strength of lamps generated from glowing ceiling flats (0-1.5); applies at level load.
+    float wallLight=0.2f; // [personal] Strength of lamps generated from glowing wall textures (0-1.5); applies at level load.
+    float lampLight=0.2f; // [personal] Strength of decoration lamps: floor lamps, candelabras, torches (0-1.5).
     int caustics=1; // Rippling light from liquids on nearby walls.
     // Experimental effects, each separately switchable.
     // F4's combined choices; fitGame sets the switches below them from these.

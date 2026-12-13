@@ -244,6 +244,7 @@ void sceneInit(SDL_Window *window) {
     if(config&&config+1<myargc)graphicsConfig=myargv[config+1];
     loadSettings();if(M_CheckParm((char*)"-classic"))settings.accelerated=0;
     if(M_CheckParm((char*)"-fullscreen"))settings.fullscreen=1;
+    if(M_CheckParm((char*)"-windowed"))settings.fullscreen=0; // [personal] debug runs in a window
     if(M_CheckParm((char*)"-rendercheck")){settings.accelerated=1;videoPlayer::volume=0;videoPlayer::pump();}
     int video=M_CheckParm((char*)"-video");
     if(video&&video+1<myargc)videoPlayer::open(myargv[video+1]);
@@ -432,6 +433,8 @@ FrameView prepareFrame(int w,int h) {
     if(profile.enabled) {profile.frame=I_Render3DFrameProfile{};profile.frame.serial=++profileSerial;pitch=0;}
     camera.projection[2]=P_TinyActor(players[displayplayer].mo)?.0625f:1;camera.projection[3]=32768;
     camera.style[0]=settings.ps2Style&&worldPending;
+    // [personal] Light layer weights; w=1 marks them valid (zero-initialised Uniforms elsewhere mean "unweighted").
+    camera.layers[0]=settings.layerSector;camera.layers[1]=settings.layerBaked;camera.layers[2]=settings.layerAdded;camera.layers[3]=1;
     camera.effects[0]=settings.filter;camera.effects[1]=settings.retro;
     camera.texFilter[0]=settings.sharpSoftness;camera.texFilter[1]=settings.paletteMips&&settings.filter;
     // A carried torch's colormap (Game_Torch) becomes real light (lights.cpp).

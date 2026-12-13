@@ -228,7 +228,7 @@ BakeLight decorationSource(const mobj_t &thing) {
     float height=(float)image.height,up=Game_DecorationLight(thing.sprite)?image.glowHeight:0.85f;
     auto color=frameGlow(thing.sprite,thing.frame);
     return {units(thing.x),units(thing.y),units(thing.z)+height*up,std::clamp(height*4.0f,96.0f,320.0f),
-            std::clamp(height/60.0f,0.6f,1.2f),0.75f,{color[0],color[1],color[2]}};
+            std::clamp(height/60.0f,0.6f,1.2f)*settings.lampLight,0.75f,{color[0],color[1],color[2]}}; // [personal] lampLight
 }
 std::vector<StaticFog> staticFog;
 // The carried torch's color: the glow of the game's torch item sprite

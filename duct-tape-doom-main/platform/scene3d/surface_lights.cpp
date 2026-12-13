@@ -277,13 +277,13 @@ void lampGlow(std::vector<Vertex> &out,size_t first,const sector_t *sector,const
     unsigned alpha=(unsigned)std::lround(shine*255);
     for(size_t n=first;n<out.size();++n)out[n].lampTint=(out[n].lampTint&0xFFFFFFu)|alpha<<24;
 }
-static void surfaceLight(const SurfaceLightKey &key,int sector,float x,float y,float z,const Image &image,int facing,float radius=224,float extent=0) {
+static void surfaceLight(const SurfaceLightKey &key,int sector,float x,float y,float z,const Image &image,int facing,float radius=224,float extent=0,float gain=1) {
     if(!settings.emissive || image.emissionWeight==0 || tileDark(key)) return;
     // Lamps too dim to light stay listed (strength 0), and so do lamps
     // switched off: shots still find them.
-    SurfaceLight light={key,x,y,z,radius,1.65f*image.emissionWeight*materialEmissionGain(image)*lampLevel(sector),image.emissionColor,facing,extent};
+    SurfaceLight light={key,x,y,z,radius,1.65f*image.emissionWeight*materialEmissionGain(image)*lampLevel(sector)*gain,image.emissionColor,facing,extent};
     if(image.switchIndicator) {
-        light.radius=144;light.strength=1.2f;light.extent=0;
+        light.radius=144;light.strength=1.2f*settings.switchLight;light.extent=0; // [personal] switchLight
         switchLights.push_back(light);
         return;
     }
@@ -329,7 +329,7 @@ void collectFlatLights() {
         if(image.emissionWeight==0)continue;
         float z=sectorHeight(&sector,ceiling)+(ceiling?-8:8);
         for(const auto &sample:flatSamples(i,lump,image))
-            surfaceLight({0,i,ceiling,sample.u,sample.v},i,sample.point.x,sample.point.y,z,image,ceiling,256);
+            surfaceLight({0,i,ceiling,sample.u,sample.v},i,sample.point.x,sample.point.y,z,image,ceiling,256,0,ceiling?settings.ceilingLight:1.0f); // [personal]
     }
 }
 void collectSurfaceLights() {
@@ -436,7 +436,7 @@ void wallLights(const line_t &line,int side,Point a,Point b,float bottom,float t
         if(weight>0){
             float t=std::clamp(float(centerU/weight-u)/len,0.f,1.f),z=std::clamp(float(anchor-centerV/weight),bottom,top);
             surfaceLight({1,(int)(&line-lines),side,firstU,firstV,span},int(sides[line.sidenum[side]].sector-sectors),
-                a.x+(b.x-a.x)*t+nx*DOOM_PANEL_OFFSET,a.y+(b.y-a.y)*t+ny*DOOM_PANEL_OFFSET,z,image,facing,224,std::min(top-z,z-bottom));
+                a.x+(b.x-a.x)*t+nx*DOOM_PANEL_OFFSET,a.y+(b.y-a.y)*t+ny*DOOM_PANEL_OFFSET,z,image,facing,224,std::min(top-z,z-bottom),settings.wallLight); // [personal]
         }
         return;
     }
@@ -447,7 +447,7 @@ void wallLights(const line_t &line,int side,Point a,Point b,float bottom,float t
             float z=anchor-image.emissionV-tileV*image.height;
             float extent=std::max(0.0f,std::min({image.height*stepV*0.5f,top-z,z-bottom}));
             surfaceLight({1,(int)(&line-lines),side,tileU,tileV,span},int(sides[line.sidenum[side]].sector-sectors),
-                a.x+(b.x-a.x)*t+nx*DOOM_PANEL_OFFSET,a.y+(b.y-a.y)*t+ny*DOOM_PANEL_OFFSET,z,image,facing,224,extent);
+                a.x+(b.x-a.x)*t+nx*DOOM_PANEL_OFFSET,a.y+(b.y-a.y)*t+ny*DOOM_PANEL_OFFSET,z,image,facing,224,extent,settings.wallLight); // [personal]
         }
     }
 }
